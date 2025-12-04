@@ -1,5 +1,7 @@
 from rest_framework import serializers
 from .models import User, Credit, Microloan, Transaction
+from django.contrib.auth import authenticate
+from decimal import Decimal
 from django.db import transaction
 
 
@@ -38,15 +40,39 @@ class AdminUserUpdateSerializer(serializers.ModelSerializer):
         fields = ['role', 'balance', 'is_locked']
 
 
+class CreditApprovalSerializer(serializers.ModelSerializer):
+    """
+    Serializer for an admin to approve or reject a credit.
+    The only updatable field is 'status'.
+    """
+    class Meta:
+        model = Credit
+        fields = ['status']
+        read_only_fields = [f for f in Credit._meta.get_fields() if f.name != 'status']
+
+    def validate_status(self, value):
+        if value not in [Credit.Status.APPROVED, Credit.Status.REJECTED]:
+            raise serializers.ValidationError("Status must be either 'APPROVED' or 'REJECTED'.")
+        return value
+
 class CreditSerializer(serializers.ModelSerializer):
     """Serializer for creating and viewing credit requests."""
     user = serializers.ReadOnlyField(source='user.username')
+    amount = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal('0.01'), required=True)
+    months = serializers.IntegerField(min_value=1, required=True)
 
     class Meta:
         model = Credit
         fields = ['id', 'user', 'amount', 'months', 'interest_rate', 'monthly_payment', 'current_debt', 'status', 'created_at']
         # User only provides amount and months. The rest is calculated/set by the backend.
         read_only_fields = ['interest_rate', 'monthly_payment', 'current_debt', 'status']
+
+class CreditPaymentSerializer(serializers.Serializer):
+    """
+    Serializer for making a payment towards a credit.
+    Validates that the payment amount is a positive number.
+    """
+    amount = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal('0.01'))
 
 
 class MicroloanSerializer(serializers.ModelSerializer):
@@ -71,7 +97,7 @@ class DepositSerializer(serializers.Serializer):
     """
     Serializer for deposit operations.
     """
-    amount = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=0.01)
+    amount = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal('0.01'))
 
     def validate_amount(self, value):
         if value <= 0:
@@ -83,10 +109,53 @@ class WithdrawSerializer(serializers.Serializer):
     """
     Serializer for withdraw operations.
     """
-    amount = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=0.01)
+    amount = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal('0.01'))
 
     def validate_amount(self, value):
         if value <= 0:
             raise serializers.ValidationError("Amount must be positive.")
         # Further balance validation will happen in the view to access request.user
         return value
+
+
+class LoginSerializer(serializers.Serializer):
+    """
+    Serializer for user login. Handles authentication and locking out users
+    after too many failed login attempts.
+    """
+    username = serializers.CharField(write_only=True)
+    password = serializers.CharField(
+        style={'input_type': 'password'},
+        trim_whitespace=False,
+        write_only=True
+    )
+    token = serializers.CharField(read_only=True)
+
+    def validate(self, attrs):
+        username = attrs.get('username')
+        password = attrs.get('password')
+
+        if not (username and password):
+            raise serializers.ValidationError('Must include "username" and "password".', code='authorization')
+
+        try:
+            user = User.objects.get(username=username)
+        except User.DoesNotExist:
+            raise serializers.ValidationError('Unable to log in with provided credentials.', code='authorization')
+
+        if user.is_locked:
+            raise serializers.ValidationError('Account is locked.', code='authorization')
+
+        authenticated_user = authenticate(request=self.context.get('request'), username=username, password=password)
+
+        if not authenticated_user:
+            user.failed_attempts += 1
+            if user.failed_attempts >= 5:
+                user.is_locked = True
+            user.save()
+            raise serializers.ValidationError('Unable to log in with provided credentials.', code='authorization')
+
+        user.failed_attempts = 0
+        user.save(update_fields=['failed_attempts'])
+        attrs['user'] = authenticated_user
+        return attrs
