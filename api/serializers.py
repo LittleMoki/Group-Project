@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from .models import User, Credit, Microloan, Transaction
+from django.db import transaction
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -64,3 +65,28 @@ class TransactionSerializer(serializers.ModelSerializer):
     class Meta:
         model = Transaction
         fields = ['id', 'type', 'amount', 'timestamp', 'status', 'comments']
+
+
+class DepositSerializer(serializers.Serializer):
+    """
+    Serializer for deposit operations.
+    """
+    amount = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=0.01)
+
+    def validate_amount(self, value):
+        if value <= 0:
+            raise serializers.ValidationError("Amount must be positive.")
+        return value
+
+
+class WithdrawSerializer(serializers.Serializer):
+    """
+    Serializer for withdraw operations.
+    """
+    amount = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=0.01)
+
+    def validate_amount(self, value):
+        if value <= 0:
+            raise serializers.ValidationError("Amount must be positive.")
+        # Further balance validation will happen in the view to access request.user
+        return value

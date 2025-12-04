@@ -6,6 +6,8 @@ from .views import (
     CreditListCreateView,
     MicroloanListCreateView,
     TransactionHistoryView,
+    DepositView,        # Import new views
+    WithdrawView,       # Import new views
 )
 
 urlpatterns = [
@@ -15,4 +17,6 @@ urlpatterns = [
     path('credits/', CreditListCreateView.as_view(), name='credit-list-create'),
     path('microloans/', MicroloanListCreateView.as_view(), name='microloan-list-create'),
     path('history/', TransactionHistoryView.as_view(), name='transaction-history'),
+    path('deposit/', DepositView.as_view(), name='deposit'),
+    path('withdraw/', WithdrawView.as_view(), name='withdraw'),
 ]

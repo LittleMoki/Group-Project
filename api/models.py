@@ -76,7 +76,7 @@ class Transaction(models.Model):
     class Type(models.TextChoices):
         DEPOSIT = "DEPOSIT", "Deposit"
         WITHDRAW = "WITHDRAW", "Withdraw"
-        CREDIT = "CREDIT", "Credit"
+        CREDIT_INTEREST = "CREDIT_INTEREST", "Credit Interest" # Renamed for clarity
         MICROLOAN = "MICROLOAN", "Microloan"
         PAYMENT = "PAYMENT", "Payment"
 
@@ -85,7 +85,7 @@ class Transaction(models.Model):
         FAILED = "FAILED", "Failed"
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='history')
-    type = models.CharField(max_length=10, choices=Type.choices)
+    type = models.CharField(max_length=20, choices=Type.choices, default=Type.PAYMENT)
     amount = models.DecimalField(max_digits=10, decimal_places=2)
     timestamp = models.DateTimeField(auto_now_add=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.SUCCESSFUL)
