@@ -3,7 +3,7 @@ from .views import (
     UserListView,
     UserRegistrationView,
     AdminUserDetailUpdateView,
-    CreditApprovalView,
+    AdminCreditManageView,
     CreditListCreateView,
     CreditDetailView,
     CreditPaymentView,
@@ -17,11 +17,13 @@ from .views import (
 )
 
 urlpatterns = [
+	# ADMIN API
+	path('admin/users/<int:pk>/', AdminUserDetailUpdateView.as_view(), name='admin-user-detail-update'),
+    path('admin/credits/<int:pk>/', AdminCreditManageView.as_view(), name='admin-credit-manage'),
+	# USERS API
     path('users/', UserListView.as_view(), name='user-list'),
     path('register/', UserRegistrationView.as_view(), name='user-register'),
     path('login/', LoginView.as_view(), name='user-login'),
-    path('admin/users/<int:pk>/', AdminUserDetailUpdateView.as_view(), name='admin-user-detail-update'),
-    path('admin/credits/<int:pk>/', CreditApprovalView.as_view(), name='admin-credit-approval'),
     path('credits/', CreditListCreateView.as_view(), name='credit-list-create'),
     path('credits/<int:pk>/', CreditDetailView.as_view(), name='credit-detail'),
     path('credits/<int:pk>/pay/', CreditPaymentView.as_view(), name='credit-pay'),

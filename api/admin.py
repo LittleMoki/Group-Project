@@ -1,10 +1,13 @@
 from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin
 from django.db import transaction
+from django.utils import timezone
+from dateutil.relativedelta import relativedelta
 from django.http import HttpResponseRedirect
 from django.shortcuts import render
 from django.urls import path, reverse
 from django import forms
+from decimal import Decimal
 from .models import User, Credit, Microloan, Transaction
 
 
@@ -116,6 +119,52 @@ class CreditAdmin(admin.ModelAdmin):
     list_display = ('user', 'amount', 'months', 'interest_rate', 'monthly_payment', 'current_debt', 'status', 'created_at')
     list_filter = ('status',)
     search_fields = ('user__username',)
+    # Make fields read-only when credit is not in PENDING state
+    readonly_fields = ('created_at',)
+
+    def get_readonly_fields(self, request, obj=None):
+        if obj and obj.status != Credit.Status.PENDING:
+            # For existing credits not in PENDING, make most fields read-only
+            return self.readonly_fields + ('user', 'amount', 'months', 'interest_rate', 'penalty_rate')
+        return self.readonly_fields
+
+    def save_model(self, request, obj, form, change):
+        # 'change' is True if we are editing an existing object
+        if change and 'status' in form.changed_data and obj.status == Credit.Status.PENDING:
+            new_status = form.cleaned_data['status']
+            if new_status == Credit.Status.APPROVED:
+                # Replicate the logic from AdminCreditManageView for approval
+                try:
+                    with transaction.atomic():
+                        user = User.objects.select_for_update().get(pk=obj.user.pk)
+                        user.balance += obj.amount
+                        user.save(update_fields=['balance'])
+
+                        obj.status = Credit.Status.ACTIVE
+                        obj.current_debt = obj.amount
+                        obj.next_payment_date = (timezone.now().date() + relativedelta(months=1))
+                        obj.due_date = timezone.now() + timedelta(days=obj.months * 30)
+
+                        monthly_rate = (obj.interest_rate / 100) / 12
+                        n_months = obj.months
+                        if n_months > 0 and monthly_rate > 0:
+                            annuity_factor = (monthly_rate * (1 + monthly_rate) ** n_months) / ((1 + monthly_rate) ** n_months - 1)
+                            obj.monthly_payment = obj.amount * annuity_factor
+
+                        Transaction.objects.create(
+                            user=user, type=Transaction.Type.DEPOSIT, amount=obj.amount,
+                            comments=f"Credit #{obj.id} approved and disbursed by admin {request.user.username}."
+                        )
+                        self.message_user(request, f"Credit #{obj.id} has been approved and funds disbursed.", messages.SUCCESS)
+                except Exception as e:
+                    self.message_user(request, f"Failed to approve credit: {e}", messages.ERROR)
+                    return # Prevent saving if an error occurs
+
+            elif new_status == Credit.Status.REJECTED:
+                obj.status = Credit.Status.REJECTED
+                self.message_user(request, f"Credit #{obj.id} has been rejected.", messages.WARNING)
+
+        super().save_model(request, obj, form, change)
 
 # Customize Microloan Admin
 @admin.register(Microloan)
