@@ -144,3 +144,6 @@ SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(days=1),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=1), # Устанавливаем и для refresh, хотя мы его не будем использовать
 }
+
+# Custom application settings
+DEBT_LIMIT = 100000.00 # Maximum total debt a user can have before being locked

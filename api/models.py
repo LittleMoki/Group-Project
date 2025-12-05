@@ -37,14 +37,19 @@ class Credit(models.Model):
         APPROVED = "APPROVED", "Approved"
         REJECTED = "REJECTED", "Rejected"
         ACTIVE = "ACTIVE", "Active"
+        OVERDUE = "OVERDUE", "Overdue"
         PAID = "PAID", "Paid"
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='credits')
     amount = models.DecimalField(max_digits=10, decimal_places=2)
     months = models.IntegerField(default=0)
     interest_rate = models.DecimalField(max_digits=5, decimal_places=2, default=0.00)
+    penalty_rate = models.DecimalField(max_digits=5, decimal_places=2, default=10.00) # Default penalty rate
     monthly_payment = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     current_debt = models.DecimalField(max_digits=10, decimal_places=2, default=0.00) # New field
+    next_payment_date = models.DateField(null=True, blank=True) # Date for the next scheduled payment
+    due_date = models.DateTimeField(null=True, blank=True) # Final due date for the credit
+    last_penalty_date = models.DateField(null=True, blank=True) # Date of the last penalty application
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -65,6 +70,7 @@ class Microloan(models.Model):
     penalty_rate = models.DecimalField(max_digits=5, decimal_places=2, default=0.00) # New field
     current_debt = models.DecimalField(max_digits=8, decimal_places=2, default=0.00) # New field
     due_date = models.DateTimeField(null=True) # Allow null, as it's set upon creation
+    last_penalty_date = models.DateField(null=True, blank=True) # Date of the last penalty application
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.ACTIVE)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -76,8 +82,10 @@ class Transaction(models.Model):
     class Type(models.TextChoices):
         DEPOSIT = "DEPOSIT", "Deposit"
         WITHDRAW = "WITHDRAW", "Withdraw"
-        CREDIT_INTEREST = "CREDIT_INTEREST", "Credit Interest" # Renamed for clarity
-        MICROLOAN = "MICROLOAN", "Microloan"
+        CREDIT_INTEREST = "CREDIT_INTEREST", "Credit Interest"
+        CREDIT_PENALTY = "CREDIT_PENALTY", "Credit Penalty"
+        MICROLOAN_INTEREST = "MICROLOAN_INTEREST", "Microloan Interest"
+        MICROLOAN_PENALTY = "MICROLOAN_PENALTY", "Microloan Penalty"
         PAYMENT = "PAYMENT", "Payment"
 
     class Status(models.TextChoices):

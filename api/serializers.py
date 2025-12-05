@@ -40,19 +40,19 @@ class AdminUserUpdateSerializer(serializers.ModelSerializer):
         fields = ['role', 'balance', 'is_locked']
 
 
-class CreditApprovalSerializer(serializers.ModelSerializer):
+class AdminCreditUpdateSerializer(serializers.ModelSerializer):
     """
-    Serializer for an admin to approve or reject a credit.
-    The only updatable field is 'status'.
+    Serializer for an admin to manage a credit:
+    - Approve/Reject a PENDING credit.
+    - Update rates for an ACTIVE credit.
     """
     class Meta:
         model = Credit
-        fields = ['status']
-        read_only_fields = [f for f in Credit._meta.get_fields() if f.name != 'status']
+        fields = ['status', 'interest_rate', 'penalty_rate']
 
     def validate_status(self, value):
-        if value not in [Credit.Status.APPROVED, Credit.Status.REJECTED]:
-            raise serializers.ValidationError("Status must be either 'APPROVED' or 'REJECTED'.")
+        # This validation is now context-dependent (can only approve/reject PENDING)
+        # We will move this logic to the view.
         return value
 
 class CreditSerializer(serializers.ModelSerializer):

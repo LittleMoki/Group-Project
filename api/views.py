@@ -5,7 +5,7 @@ from .serializers import (
     UserSerializer,
     UserRegistrationSerializer,
     AdminUserUpdateSerializer,
-    CreditApprovalSerializer,
+    AdminCreditUpdateSerializer,
     CreditSerializer,
     CreditPaymentSerializer,
     MicroloanSerializer,
@@ -19,7 +19,9 @@ from datetime import timedelta
 from rest_framework import status
 from django.db import transaction as db_transaction
 from django.utils import timezone
+from dateutil.relativedelta import relativedelta
 
+from .tasks import check_and_lock_user_for_debt
 from rest_framework_simplejwt.tokens import RefreshToken
 
 class UserListView(generics.ListAPIView):
@@ -42,26 +44,28 @@ class AdminUserDetailUpdateView(generics.RetrieveUpdateAPIView):
     permission_classes = [IsAdminRole]
 
 
-class CreditApprovalView(generics.UpdateAPIView):
+class AdminCreditManageView(generics.UpdateAPIView):
     """
-    View for an Admin to approve or reject a credit application.
-    Handles the logic of transferring funds upon approval.
+    View for an Admin to manage a credit:
+    - Approve/Reject a PENDING application.
+    - Update rates for an ACTIVE credit.
     """
     queryset = Credit.objects.all()
-    serializer_class = CreditApprovalSerializer
+    serializer_class = AdminCreditUpdateSerializer
     permission_classes = [IsAdminRole]
 
     def update(self, request, *args, **kwargs):
         credit = self.get_object()
-        new_status = request.data.get('status')
+        new_status = request.data.get('status') # For approval/rejection
 
-        if credit.status != Credit.Status.PENDING:
-            return Response(
-                {"error": f"Cannot change status of a credit that is already '{credit.status}'."},
-                status=status.HTTP_400_BAD_REQUEST
-            )
+        # --- Logic for PENDING credits (Approve/Reject) ---
+        if credit.status == Credit.Status.PENDING:
+            if new_status not in [Credit.Status.APPROVED, Credit.Status.REJECTED]:
+                return Response({"error": "For a PENDING credit, status must be 'APPROVED' or 'REJECTED'."}, status=status.HTTP_400_BAD_REQUEST)
+            
+            if new_status == Credit.Status.REJECTED:
+                return self.reject_credit(credit)
 
-        if new_status == Credit.Status.APPROVED:
             # --- Logic for approving and disbursing funds ---
             with db_transaction.atomic():
                 user = User.objects.select_for_update().get(pk=credit.user.pk)
@@ -73,6 +77,11 @@ class CreditApprovalView(generics.UpdateAPIView):
                 # Update credit details
                 credit.status = Credit.Status.ACTIVE
                 credit.current_debt = credit.amount
+                # Set the first payment date
+                credit.next_payment_date = (timezone.now().date() + relativedelta(months=1))
+                # Set the final due date for the credit
+                credit.due_date = timezone.now() + timedelta(days=credit.months * 30) # Approximation
+
                 # A simple monthly payment calculation (principal + interest) / months
                 # Note: This is a simplified formula. Real-world calculations are more complex (e.g., annuity).
                 # --- Improved Annuity Payment Calculation ---
@@ -92,7 +101,6 @@ class CreditApprovalView(generics.UpdateAPIView):
                     )
 
                 credit.monthly_payment = monthly_payment
-                credit.save(update_fields=['status', 'current_debt', 'monthly_payment'])
 
                 # Create a transaction record for the disbursement
                 Transaction.objects.create(
@@ -102,19 +110,36 @@ class CreditApprovalView(generics.UpdateAPIView):
                     status=Transaction.Status.SUCCESSFUL,
                     comments=f"Credit #{credit.id} approved and disbursed."
                 )
+                # Save all changes to the credit object at the end of the transaction block
+                credit.save(update_fields=['status', 'current_debt', 'monthly_payment', 'due_date', 'next_payment_date'])
             
             # Use the full CreditSerializer to show the updated credit object
             response_serializer = CreditSerializer(credit)
             return Response(response_serializer.data, status=status.HTTP_200_OK)
 
-        elif new_status == Credit.Status.REJECTED:
-            # --- Logic for rejecting ---
-            credit.status = Credit.Status.REJECTED
-            credit.save(update_fields=['status'])
-            response_serializer = CreditSerializer(credit)
-            return Response(response_serializer.data, status=status.HTTP_200_OK)
+        # --- Logic for ACTIVE credits (Update rates) ---
+        elif credit.status == Credit.Status.ACTIVE:
+            # For active credits, we only allow updating rates, not status.
+            if 'status' in request.data:
+                return Response({"error": "Cannot change the status of an ACTIVE credit here."}, status=status.HTTP_400_BAD_REQUEST)
+            
+            # Use the default update logic from the parent class, which will use our serializer
+            return super().update(request, *args, **kwargs)
+        
+        # For any other status (REJECTED, PAID, etc.), no changes are allowed.
+        else:
+            return Response(
+                {"error": f"No modifications are allowed for a credit with status '{credit.status}'."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
 
-        return super().update(request, *args, **kwargs)
+    def reject_credit(self, credit):
+        """Helper method to handle rejection."""
+        credit.status = Credit.Status.REJECTED
+        credit.save(update_fields=['status'])
+        response_serializer = CreditSerializer(credit)
+        return Response(response_serializer.data, status=status.HTTP_200_OK)
+
 
 class CreditListCreateView(generics.ListCreateAPIView):
     """View for users to request credits and for admins to see all credits."""
@@ -172,8 +197,8 @@ class CreditPaymentView(generics.GenericAPIView):
             except Credit.DoesNotExist:
                 return Response({"error": "Credit not found or you do not have permission to access it."}, status=status.HTTP_404_NOT_FOUND)
 
-            if credit.status != Credit.Status.ACTIVE:
-                return Response({"error": f"You can only make payments on ACTIVE credits. This credit is {credit.status}."}, status=status.HTTP_400_BAD_REQUEST)
+            if credit.status not in [Credit.Status.ACTIVE, Credit.Status.OVERDUE]:
+                return Response({"error": f"You can only make payments on ACTIVE or OVERDUE credits. This credit is {credit.status}."}, status=status.HTTP_400_BAD_REQUEST)
             
             if payment_amount > user.balance:
                 return Response({"error": "Insufficient balance to make this payment."}, status=status.HTTP_400_BAD_REQUEST)
@@ -194,6 +219,9 @@ class CreditPaymentView(generics.GenericAPIView):
             credit.save(update_fields=['current_debt', 'status'])
 
             Transaction.objects.create(user=user, type=Transaction.Type.PAYMENT, amount=actual_payment, comments=f"Payment for Credit #{credit.id}")
+
+            # Check if the user can be unlocked after payment
+            check_and_lock_user_for_debt(user)
 
         response_serializer = CreditSerializer(credit)
         return Response(response_serializer.data, status=status.HTTP_200_OK)
@@ -238,6 +266,9 @@ class CreditFullRepaymentView(generics.GenericAPIView):
 
             Transaction.objects.create(user=user, type=Transaction.Type.PAYMENT, amount=repayment_amount, comments=f"Full repayment for Credit #{credit.id}")
 
+            # Check if the user can be unlocked after full repayment
+            check_and_lock_user_for_debt(user)
+
         response_serializer = self.get_serializer(credit)
         return Response(response_serializer.data, status=status.HTTP_200_OK)
 
@@ -264,8 +295,8 @@ class CreditPartialRepaymentView(generics.GenericAPIView):
             except Credit.DoesNotExist:
                 return Response({"error": "Credit not found or you do not have permission to access it."}, status=status.HTTP_404_NOT_FOUND)
 
-            if credit.status != Credit.Status.ACTIVE:
-                return Response({"error": f"You can only make payments on ACTIVE credits. This credit is {credit.status}."}, status=status.HTTP_400_BAD_REQUEST)
+            if credit.status not in [Credit.Status.ACTIVE, Credit.Status.OVERDUE]:
+                return Response({"error": f"You can only make payments on ACTIVE or OVERDUE credits. This credit is {credit.status}."}, status=status.HTTP_400_BAD_REQUEST)
             
             if payment_amount > user.balance:
                 return Response({"error": "Insufficient balance to make this payment."}, status=status.HTTP_400_BAD_REQUEST)
@@ -291,6 +322,9 @@ class CreditPartialRepaymentView(generics.GenericAPIView):
             credit.save(update_fields=['current_debt', 'monthly_payment'])
 
             Transaction.objects.create(user=user, type=Transaction.Type.PAYMENT, amount=payment_amount, comments=f"Partial early repayment for Credit #{credit.id}")
+
+            # Check if the user can be unlocked after partial repayment
+            check_and_lock_user_for_debt(user)
 
         response_serializer = CreditSerializer(credit)
         return Response(response_serializer.data, status=status.HTTP_200_OK)
@@ -388,6 +422,12 @@ class WithdrawView(generics.CreateAPIView):
         with db_transaction.atomic():
             # Lock the user row to prevent race conditions during the balance check and update
             user = User.objects.select_for_update().get(pk=user.pk)
+
+            if user.is_locked:
+                return Response(
+                    {"error": "Your account is locked. Withdrawals are disabled."},
+                    status=status.HTTP_403_FORBIDDEN
+                )
 
             if user.balance < amount:
                 return Response(
