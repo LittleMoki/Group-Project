@@ -9,7 +9,7 @@ from django.urls import path, reverse
 from django import forms
 from decimal import Decimal
 from datetime import timedelta  # 👈 добавили это
-from .models import User, Credit, Microloan, Transaction, Card  # 👈 добавили Card
+from .models import User, Credit, Transaction, Card  # 👈 добавили Card
 
 
 class TransactionAmountForm(forms.Form):
@@ -142,7 +142,7 @@ class CreditAdmin(admin.ModelAdmin):
     def get_readonly_fields(self, request, obj=None):
         if obj and obj.status != Credit.Status.PENDING:
             # For existing credits not in PENDING, make most fields read-only
-            return self.readonly_fields + ('user', 'amount', 'months', 'interest_rate', 'penalty_rate')
+            return self.readonly_fields + ('user', 'amount', 'months', 'interest_rate')
         return self.readonly_fields
 
     def save_model(self, request, obj, form, change):
@@ -189,14 +189,6 @@ class CreditAdmin(admin.ModelAdmin):
 
         super().save_model(request, obj, form, change)
 
-
-# Customize Microloan Admin
-@admin.register(Microloan)
-class MicroloanAdmin(admin.ModelAdmin):
-    list_display = ('user', 'amount', 'days', 'interest_rate', 'current_debt', 'status', 'due_date', 'created_at')
-    list_filter = ('status',)
-    search_fields = ('user__username',)
-    readonly_fields = ('due_date', 'created_at')
 
 
 # Customize Transaction Admin

@@ -1,5 +1,5 @@
 from rest_framework import generics, permissions
-from .models import User, Credit, Microloan, Transaction, Card
+from .models import User, Credit, Transaction, Card
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from .serializers import (
@@ -9,7 +9,6 @@ from .serializers import (
     AdminCreditUpdateSerializer,
     CreditSerializer,
     CreditPaymentSerializer,
-    MicroloanSerializer,
     TransactionSerializer,
     DepositSerializer,
     WithdrawSerializer,
@@ -158,8 +157,8 @@ class CreditListCreateView(generics.ListCreateAPIView):
 
     def perform_create(self, serializer):
         """Associate the credit request with the logged-in user."""
-        # In a real app, interest rate and payment would be calculated here.
-        serializer.save(user=self.request.user, interest_rate=5.0)
+        # Устанавливаем процентную ставку по умолчанию 20%
+        serializer.save(user=self.request.user, interest_rate=20.0)
 
 class CreditDetailView(generics.RetrieveAPIView):
     """
@@ -331,26 +330,6 @@ class CreditPartialRepaymentView(generics.GenericAPIView):
 
         response_serializer = CreditSerializer(credit)
         return Response(response_serializer.data, status=status.HTTP_200_OK)
-
-
-class MicroloanListCreateView(generics.ListCreateAPIView):
-    """View for users to request microloans and for admins to see all."""
-    serializer_class = MicroloanSerializer
-    permission_classes = [permissions.IsAuthenticated]
-
-    def get_queryset(self):
-        """Admins see all microloans, users see only their own."""
-        user = self.request.user
-        if user.role == User.Role.ADMIN:
-            return Microloan.objects.all()
-        return Microloan.objects.filter(user=user)
-
-    def perform_create(self, serializer):
-        """Associate the microloan with the user and set the due date."""
-        days = serializer.validated_data.get('days')
-        due_date = timezone.now() + timedelta(days=days)
-        # High interest rate for microloans
-        serializer.save(user=self.request.user, interest_rate=25.0, due_date=due_date)
 
 
 class TransactionHistoryView(generics.ListAPIView):
