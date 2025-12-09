@@ -1,5 +1,6 @@
 import { Button, Field, Flex, Input, Stack } from '@chakra-ui/react'
 
+import { Toaster, toaster } from '../components/ui/toaster'
 import { useMutation } from '@tanstack/react-query'
 import Cookies from 'js-cookie'
 import { useState } from 'react'
@@ -40,7 +41,11 @@ const Login = () => {
 			navigate('/dashboard')
 		},
 		onError: error => {
-			console.error('Login failed:', error.message)
+			toaster.create({
+				title: 'Login Failed',
+				description: error.message,
+				type: 'error',
+			})
 		},
 	})
 
@@ -51,6 +56,7 @@ const Login = () => {
 
 	return (
 		<form onSubmit={handleSubmit}>
+			<Toaster />
 			<Stack gap='4' w='full'>
 				<Field.Root>
 					<Field.Label>User Name</Field.Label>
@@ -71,11 +77,6 @@ const Login = () => {
 					/>
 				</Field.Root>
 			</Stack>
-			{mutation.isError && (
-				<p style={{ color: 'red', marginTop: '10px' }}>
-					Error: {mutation.error.message}
-				</p>
-			)}
 			<Flex justify='end' mt={6}>
 				<Button
 					variant='solid'

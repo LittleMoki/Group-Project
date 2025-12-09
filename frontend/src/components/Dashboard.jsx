@@ -1,6 +1,7 @@
-import { Button, Flex, Heading, Text } from '@chakra-ui/react'
+import { Box, Button, Grid, GridItem } from '@chakra-ui/react'
+
 import Cookies from 'js-cookie'
-import { useNavigate } from 'react-router-dom'
+import { Outlet, useNavigate } from 'react-router-dom'
 
 const Dashboard = () => {
 	const navigate = useNavigate()
@@ -9,17 +10,51 @@ const Dashboard = () => {
 		// Удаляем токен из cookie
 		Cookies.remove('accessToken')
 		// Перенаправляем на страницу входа
-		navigate('/login')
+		navigate('/')
 	}
 
 	return (
-		<Flex minH='100vh' align='center' justify='center' direction='column'>
-			<Heading>Welcome to the Dashboard!</Heading>
-			<Text mt={4}>You are successfully logged in.</Text>
-			<Button mt={6} colorScheme='red' onClick={handleLogout}>
-				Logout
-			</Button>
-		</Flex>
+		<Grid
+			minH='100vh'
+			templateRows='repeat(2, 1fr)'
+			templateColumns='repeat(5, 1fr)'
+			gap={4}
+		>
+			<GridItem rowSpan={2} colSpan={1}>
+				<Box px={5}>
+					<Button
+						w='full'
+						mt={3}
+						colorScheme='red'
+						onClick={() => navigate('/dashboard/profile')}
+					>
+						Profile
+					</Button>
+					<Button
+						w='full'
+						mt={3}
+						colorScheme='red'
+						onClick={() => navigate('/dashboard/transactions')}
+					>
+						Transactions
+					</Button>
+					<Button
+						w='full'
+						mt={3}
+						colorScheme='red'
+						onClick={() => navigate('/dashboard/credits')}
+					>
+						Credits
+					</Button>
+					<Button w='full' my={3} colorScheme='red' onClick={handleLogout}>
+						Logout
+					</Button>
+				</Box>
+			</GridItem>
+			<GridItem colSpan={4}>
+				<Outlet />
+			</GridItem>
+		</Grid>
 	)
 }
 

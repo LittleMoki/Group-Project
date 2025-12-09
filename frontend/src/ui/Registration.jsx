@@ -1,7 +1,10 @@
+import { Toaster, toaster } from '../components/ui/toaster'
 import { Button, Field, Flex, Input, Stack } from '@chakra-ui/react'
-
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
+import Cookies from 'js-cookie'
+import { useNavigate } from 'react-router-dom'
+
 
 // Функция для отправки данных на бэкенд
 const registerUser = async userData => {
@@ -25,12 +28,25 @@ const Registration = () => {
 	const [userName, setUserName] = useState('')
 	const [email, setEmail] = useState('')
 	const [password, setPassword] = useState('')
+	const navigate = useNavigate()
+
 
 	const mutation = useMutation({
 		mutationFn: registerUser,
 		onSuccess: data => {
-			console.log('Registration successful:', data)
-			// TODO: Redirect user or show success message
+			Cookies.set('accessToken', data.token, {
+							expires: 1,
+							secure: true,
+							sameSite: 'strict',
+						})
+			navigate('/dashboard')
+		},
+		onError: error => {
+			toaster.create({
+				title: 'Registration Failed',
+				description: error.message,
+				type: 'error',
+			})
 		},
 	})
 
@@ -41,6 +57,7 @@ const Registration = () => {
 
 	return (
 		<form onSubmit={handleSubmit}>
+			<Toaster />
 			<Stack gap='4' w='full'>
 				<Field.Root>
 					<Field.Label>User Name</Field.Label>
@@ -69,11 +86,6 @@ const Registration = () => {
 					/>
 				</Field.Root>
 			</Stack>
-			{mutation.isError && (
-				<p style={{ color: 'red', marginTop: '10px' }}>
-					Error: {mutation.error.message}
-				</p>
-			)}
 			<Flex justify='end' mt={6}>
 				<Button
 					variant='solid'
