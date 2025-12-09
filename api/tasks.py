@@ -27,101 +27,89 @@ def check_and_lock_user_for_debt(user):
         print(f"User {user.username} has been UNLOCKED. Debt is now {total_debt}.")
 
 @db_transaction.atomic
-def calculate_interest_and_penalties():
+def process_credits_and_rating():
     """
-    Optimized background task using bulk operations to:
-    - Add interest to deposits (user balances)
-    - Update credit debts
-    - Log all relevant operations as transactions.
-    This function is wrapped in a single atomic transaction.
+    Background task to:
+    1. Accrue interest on active credits.
+    2. Process automatic monthly credit payments.
+    3. Update user ratings based on their financial activity.
     """
-    print(f"Running interest calculation and penalty update at {timezone.now()}")
+    now = timezone.now()
+    print(f"Running credit and rating processing at {now}")
 
-    # --- Prepare lists for bulk operations ---
+    # --- Lists for bulk operations ---
     users_to_update = []
     credits_to_update = []
     transactions_to_create = []
-
-    # --- Define dynamic rate modifiers ---
-    # Rate decreases by 1% for on-time payment
-    INTEREST_REDUCTION_FACTOR = Decimal("0.99")
-    # Penalty rate increases by 10% for missed payment
-    PENALTY_INCREASE_FACTOR = Decimal("1.10")
-
-    # --- 2. Update credit debts ---
-    # A more robust solution would track last applied date. This is a simplification.
-    for credit in Credit.objects.select_for_update().filter(
+    
+    # Get all active credits for processing
+    active_credits = Credit.objects.select_for_update().filter(
         status=Credit.Status.ACTIVE, current_debt__gt=0
-    ):
-        # Proportional interest per minute (simplified)
-        proportional_interest = (
-            credit.current_debt * (credit.interest_rate / Decimal("100")) / Decimal("43200") # 30 days * 1440 minutes
-        )
-        if proportional_interest > 0:
-            credit.current_debt += proportional_interest
-            credits_to_update.append(credit)
-            print(f"Credit {credit.id}: Queued {proportional_interest:.2f} interest. New debt: {credit.current_debt:.2f}")
-        check_and_lock_user_for_debt(credit.user)
+    )
 
-    # --- 2.2. Process automatic credit payments ---
-    today = timezone.now().date()
-    for credit in Credit.objects.select_for_update().filter(
-        status=Credit.Status.ACTIVE, next_payment_date__lte=today, current_debt__gt=0
-    ):
+    for credit in active_credits:
         user = credit.user
+        
+        # --- 1. Accrue monthly interest every minute ---
+        # Annual rate / 12 months
+        monthly_interest_rate = (credit.interest_rate / Decimal("100")) / 12
+        interest_to_add = credit.current_debt * monthly_interest_rate
+
+        if interest_to_add > 0:
+            credit.current_debt += interest_to_add
+            print(f"Credit {credit.id}: Accrued monthly interest {interest_to_add:.2f}. New debt: {credit.current_debt:.2f}")
+
+        # --- 2. Attempt to deduct the monthly payment every minute ---
         payment_amount = credit.monthly_payment
 
-        if user.balance >= payment_amount:
+        if payment_amount and user.balance >= payment_amount:
             # Sufficient funds: process payment
             user.balance -= payment_amount
             credit.current_debt -= payment_amount
-            # Schedule next payment exactly one month from the current payment date
-            # This maintains a fixed day of the month for payments.
+            
+            # Shift the next payment date one month forward
             credit.next_payment_date += relativedelta(months=1)
 
-            # --- REWARD: Lower interest rate for on-time payment ---
-            new_interest_rate = credit.interest_rate * INTEREST_REDUCTION_FACTOR
-            credit.interest_rate = max(new_interest_rate, Decimal("1.00")) # Set a minimum rate of 1%
-            print(f"Credit #{credit.id}: Rewarded on-time payment. Interest rate lowered to {credit.interest_rate:.2f}%.")
+            # --- REWARD: Increase rating for on-time payment ---
+            user.rating += 10
+            print(f"User {user.username}: Monthly payment {payment_amount} deducted. Rating increased by 10. New rating: {user.rating}")
 
             if credit.current_debt <= 0:
                 credit.status = Credit.Status.PAID
                 credit.current_debt = 0
 
-            users_to_update.append(user)
-            credits_to_update.append(credit)
             transactions_to_create.append(Transaction(
                 user=user, type=Transaction.Type.PAYMENT, amount=payment_amount,
                 comments=f"Automatic monthly payment for Credit #{credit.id}"
             ))
-            print(f"User {user.username}: Automatically deducted {payment_amount} for Credit #{credit.id}")
         else:
-            # Insufficient funds: apply penalty and mark as overdue
+            # Insufficient funds: decrease rating and set status to "Overdue"
             credit.status = Credit.Status.OVERDUE
-            
-            # --- PENALTY: Increase penalty rate for missed payment ---
-            new_penalty_rate = credit.penalty_rate * PENALTY_INCREASE_FACTOR
-            credit.penalty_rate = min(new_penalty_rate, Decimal("99.00")) # Set a maximum rate of 99%
-            print(f"Credit #{credit.id}: Missed payment. Penalty rate increased to {credit.penalty_rate:.2f}%.")
 
+            # --- PENALTY: Decrease rating for missed payment ---
+            user.rating -= 20
+            print(f"User {user.username}: Insufficient funds for payment on credit #{credit.id}. Rating decreased by 20. New rating: {user.rating}")
+
+        # Add objects to lists for bulk update
+        # Using a set for users would be safer to avoid duplicates, but a list is fine here
+        if user not in users_to_update:
+            users_to_update.append(user)
+        if credit not in credits_to_update:
             credits_to_update.append(credit)
-            print(f"User {user.username}: Insufficient funds for Credit #{credit.id} payment. Marked as OVERDUE.")
-            # The penalty will be applied in the next section (2.5)
 
+        # Check if the user should be locked
         check_and_lock_user_for_debt(user)
 
-    # --- 2.5. Update Credit penalties and statuses ---
-    now = timezone.now()
-    today = now.date()
-    # --- 4. Execute bulk operations ---
+
+    # --- 3. Execute bulk operations at the end of the loop ---
     if users_to_update:
-        User.objects.bulk_update(users_to_update, ["balance"])
-        print(f"Bulk updated {len(users_to_update)} user balances.")
+        User.objects.bulk_update(users_to_update, ["balance", "rating"])
+        print(f"Bulk updated {len(users_to_update)} users (balance/rating).")
     if credits_to_update:
-        Credit.objects.bulk_update(credits_to_update, ["current_debt", "status", "last_penalty_date", "next_payment_date", "interest_rate", "penalty_rate"])
-        print(f"Bulk updated {len(credits_to_update)} credit debts.")
+        Credit.objects.bulk_update(credits_to_update, ["current_debt", "status", "next_payment_date"])
+        print(f"Bulk updated {len(credits_to_update)} credits.")
     if transactions_to_create:
         Transaction.objects.bulk_create(transactions_to_create)
         print(f"Bulk created {len(transactions_to_create)} transactions.")
 
-    print(f"Finished interest calculation update at {timezone.now()}")
+    print(f"Finished credit and rating processing at {timezone.now()}")

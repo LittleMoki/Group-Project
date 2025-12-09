@@ -24,7 +24,7 @@ class User(AbstractUser):
 
     failed_attempts = models.IntegerField(default=0)
 
-    # рейтинг пользователя (чем больше – тем лучше)
+    # User rating (the higher, the better)
     rating = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
 
     def __str__(self):
@@ -45,34 +45,6 @@ class Card(models.Model):
 
     def __str__(self):
         return f"{self.card_number} ({self.user.username})"
-    
-class Transaction(models.Model):
-    class Type(models.TextChoices):
-        DEPOSIT = "DEPOSIT", "Deposit"
-        WITHDRAW = "WITHDRAW", "Withdraw"
-        CREDIT_INTEREST = "CREDIT_INTEREST", "Credit Interest"
-        CREDIT_PENALTY = "CREDIT_PENALTY", "Credit Penalty"
-        PAYMENT = "PAYMENT", "Payment"
-        CARD_TRANSFER = "CARD_TRANSFER", "Card transfer"
-        COMMISSION = "COMMISSION", "Commission"
-
-    ...
-    amount = models.DecimalField(max_digits=10, decimal_places=2)
-
-    from_card = models.ForeignKey(
-        Card,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="outgoing_transactions",
-    )
-    to_card = models.ForeignKey(
-        Card,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="incoming_transactions",
-    )
 
 class Credit(models.Model):
     """
