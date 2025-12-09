@@ -1,6 +1,7 @@
 import { Button, Card, Field, Flex, Input, Stack } from '@chakra-ui/react'
 
 import { useMutation } from '@tanstack/react-query'
+import Cookies from 'js-cookie'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
@@ -31,10 +32,17 @@ const Login = () => {
 		mutationFn: loginUser,
 		onSuccess: data => {
 			console.log('Login successful:', data)
-			// Здесь вы бы сохранили токен. Для примера, пока просто перенаправляем.
-			// Например, если вы используете Context: authContext.login(data.accessToken)
-			// После сохранения токена, перенаправляем пользователя
-			navigate('/dashboard') // или на любую другую страницу
+
+			// ВНИМАНИЕ: Этот способ уязвим для XSS-атак.
+			// Рекомендуется, чтобы HttpOnly cookie устанавливал бэкенд.
+			// Сохраняем токен в cookie на 1 день.
+			Cookies.set('accessToken', data.token, {
+				expires: 1,
+				secure: true,
+				sameSite: 'strict',
+			})
+
+			navigate('/dashboard')
 		},
 		onError: error => {
 			// Ошибки уже обрабатываются через mutation.isError, но здесь можно добавить логирование
