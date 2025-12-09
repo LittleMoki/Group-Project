@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import User, Credit, Microloan, Transaction, Card
+from .models import User, Credit, Transaction, Card
 from django.contrib.auth import authenticate
 from decimal import Decimal
 from django.db import transaction as db_transaction
@@ -69,17 +69,6 @@ class CreditPaymentSerializer(serializers.Serializer):
     Validates that the payment amount is a positive number.
     """
     amount = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal('0.01'))
-
-
-class MicroloanSerializer(serializers.ModelSerializer):
-    """Serializer for creating and viewing microloan requests."""
-    user = serializers.ReadOnlyField(source='user.username')
-
-    class Meta:
-        model = Microloan
-        fields = ['id', 'user', 'amount', 'days', 'interest_rate', 'penalty_rate', 'current_debt', 'due_date', 'status', 'created_at']
-        # User only provides amount and days. The rest is calculated/set by the backend.
-        read_only_fields = ['interest_rate', 'penalty_rate', 'current_debt', 'due_date', 'status']
 
 
 class TransactionSerializer(serializers.ModelSerializer):
@@ -219,6 +208,10 @@ class CardTransferSerializer(serializers.Serializer):
             to_card.balance += amount
             from_card.save(update_fields=["balance"])
             to_card.save(update_fields=["balance"])
+
+            # Повышаем рейтинг пользователя за активность
+            user.rating += 1
+            user.save(update_fields=["rating"])
 
             # History for sender
             Transaction.objects.create(
