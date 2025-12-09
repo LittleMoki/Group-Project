@@ -13,8 +13,10 @@ from .views import (
     TransactionHistoryView,
     DepositView,
     WithdrawView,
-    LoginView
-)
+    LoginView,
+    CardListCreateView,
+    CardTransferView,
+    )
 
 urlpatterns = [
 	# ADMIN API
@@ -33,4 +35,6 @@ urlpatterns = [
     path('history/', TransactionHistoryView.as_view(), name='transaction-history'),
     path('deposit/', DepositView.as_view(), name='deposit'),
     path('withdraw/', WithdrawView.as_view(), name='withdraw'),
+    path("cards/", CardListCreateView.as_view(), name="cards"),
+    path("cards/transfer/", CardTransferView.as_view(), name="card-transfer"),
 ]

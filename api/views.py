@@ -1,6 +1,7 @@
 from rest_framework import generics, permissions
-from .models import User, Credit, Microloan, Transaction
+from .models import User, Credit, Microloan, Transaction, Card
 from rest_framework.response import Response
+from rest_framework.views import APIView
 from .serializers import (
     UserSerializer,
     UserRegistrationSerializer,
@@ -12,7 +13,10 @@ from .serializers import (
     TransactionSerializer,
     DepositSerializer,
     WithdrawSerializer,
-    LoginSerializer
+    LoginSerializer,
+    CardSerializer,
+    CardTransferSerializer
+
 )
 from .permissions import IsAdminRole
 from datetime import timedelta
@@ -20,7 +24,6 @@ from rest_framework import status
 from django.db import transaction as db_transaction
 from django.utils import timezone
 from dateutil.relativedelta import relativedelta
-
 from .tasks import check_and_lock_user_for_debt
 from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -474,3 +477,24 @@ class LoginView(generics.GenericAPIView):
         refresh = RefreshToken.for_user(user)
         
         return Response({'token': str(refresh.access_token)})
+
+class CardListCreateView(generics.ListCreateAPIView):
+    permission_classes = [permissions.IsAuthenticated]
+    serializer_class = CardSerializer
+
+    def get_queryset(self):
+        return Card.objects.filter(user=self.request.user)
+
+    def perform_create(self, serializer):
+        # пока пусть номер карты приходит из фронта,
+        # если захочешь – сделаем генерацию номера на бэке
+        serializer.save(user=self.request.user)
+
+class CardTransferView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, *args, **kwargs):
+        serializer = CardTransferSerializer(data=request.data, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+        result = serializer.save()
+        return Response(result, status=status.HTTP_200_OK)
