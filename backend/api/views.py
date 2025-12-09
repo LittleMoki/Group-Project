@@ -50,6 +50,17 @@ class UserRegistrationView(generics.CreateAPIView):
         return Response({'token': str(refresh.access_token)}, status=status.HTTP_201_CREATED, headers=headers)
 
 
+class UserProfileView(generics.RetrieveAPIView):
+    """
+    View for an authenticated user to retrieve their own profile details.
+    """
+    serializer_class = UserSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_object(self):
+        # The object is simply the currently authenticated user
+        return self.request.user
+
 class AdminUserDetailUpdateView(generics.RetrieveUpdateAPIView):
     """View for an Admin to retrieve and update a user's details."""
     queryset = User.objects.all()

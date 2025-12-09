@@ -8,7 +8,7 @@ from django.db import transaction as db_transaction
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ['id', 'username', 'role', 'balance', 'is_locked', 'rating']
+        fields = ['id', 'username', 'email','role', 'balance', 'is_locked', 'rating']
 
 
 class UserRegistrationSerializer(serializers.ModelSerializer):
