@@ -7,7 +7,7 @@ const ProtectedRoute = ({ children }) => {
 
 	// Если токена нет, перенаправляем на страницу логина
 	if (!token) {
-		return <Navigate to='/login' replace />
+		return <Navigate to='/' replace />
 	}
 
 	// Если токен есть, отображаем дочерний компонент (например, Dashboard)

@@ -37,6 +37,17 @@ class UserRegistrationView(generics.CreateAPIView):
     """View to create/register a new user."""
     queryset = User.objects.all()
     serializer_class = UserRegistrationSerializer
+    permission_classes = [permissions.AllowAny]
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = serializer.save()
+        
+        refresh = RefreshToken.for_user(user)
+        
+        headers = self.get_success_headers(serializer.data)
+        return Response({'token': str(refresh.access_token)}, status=status.HTTP_201_CREATED, headers=headers)
 
 
 class AdminUserDetailUpdateView(generics.RetrieveUpdateAPIView):
