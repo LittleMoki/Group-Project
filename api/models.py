@@ -21,12 +21,60 @@ class User(AbstractUser):
     # is_locked is the inverse of AbstractUser's 'is_active' field.
     # We can use 'is_active' for this purpose, but to match your spec:
     is_locked = models.BooleanField(default=False)
-    
+
     failed_attempts = models.IntegerField(default=0)
+
+    # рейтинг пользователя (чем больше – тем лучше)
+    rating = models.IntegerField(default=0)
 
     def __str__(self):
         return self.username
 
+
+class Card(models.Model):
+    class Status(models.TextChoices):
+        ACTIVE = "ACTIVE", "Active"
+        BLOCKED = "BLOCKED", "Blocked"
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="cards")
+    card_number = models.CharField(max_length=16, unique=True)
+    balance = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.ACTIVE)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+    def __str__(self):
+        return f"{self.card_number} ({self.user.username})"
+    
+class Transaction(models.Model):
+    class Type(models.TextChoices):
+        DEPOSIT = "DEPOSIT", "Deposit"
+        WITHDRAW = "WITHDRAW", "Withdraw"
+        CREDIT_INTEREST = "CREDIT_INTEREST", "Credit Interest"
+        CREDIT_PENALTY = "CREDIT_PENALTY", "Credit Penalty"
+        MICROLOAN_INTEREST = "MICROLOAN_INTEREST", "Microloan Interest"
+        MICROLOAN_PENALTY = "MICROLOAN_PENALTY", "Microloan Penalty"
+        PAYMENT = "PAYMENT", "Payment"
+        CARD_TRANSFER = "CARD_TRANSFER", "Card transfer"
+        COMMISSION = "COMMISSION", "Commission"
+
+    ...
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+
+    from_card = models.ForeignKey(
+        Card,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="outgoing_transactions",
+    )
+    to_card = models.ForeignKey(
+        Card,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="incoming_transactions",
+    )
 
 class Credit(models.Model):
     """
@@ -87,6 +135,8 @@ class Transaction(models.Model):
         MICROLOAN_INTEREST = "MICROLOAN_INTEREST", "Microloan Interest"
         MICROLOAN_PENALTY = "MICROLOAN_PENALTY", "Microloan Penalty"
         PAYMENT = "PAYMENT", "Payment"
+        CARD_TRANSFER = "CARD_TRANSFER", "Card transfer"
+        COMMISSION = "COMMISSION", "Commission"
 
     class Status(models.TextChoices):
         SUCCESSFUL = "SUCCESSFUL", "Successful"
@@ -95,6 +145,20 @@ class Transaction(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='history')
     type = models.CharField(max_length=20, choices=Type.choices, default=Type.PAYMENT)
     amount = models.DecimalField(max_digits=10, decimal_places=2)
+    from_card = models.ForeignKey(
+        Card,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="outgoing_transactions",
+    )
+    to_card = models.ForeignKey(
+        Card,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="incoming_transactions",
+    )
     timestamp = models.DateTimeField(auto_now_add=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.SUCCESSFUL)
     comments = models.CharField(max_length=255, blank=True, null=True)

@@ -1,16 +1,14 @@
 from rest_framework import serializers
-from .models import User, Credit, Microloan, Transaction
+from .models import User, Credit, Microloan, Transaction, Card
 from django.contrib.auth import authenticate
 from decimal import Decimal
-from django.db import transaction
+from django.db import transaction as db_transaction
 
 
 class UserSerializer(serializers.ModelSerializer):
-    """Serializer for listing and retrieving users (read-only)."""
     class Meta:
         model = User
-        # Fields to include in the API response
-        fields = ['id', 'username', 'role', 'balance', 'is_locked']
+        fields = ['id', 'username', 'role', 'balance', 'is_locked', 'rating']
 
 
 class UserRegistrationSerializer(serializers.ModelSerializer):
@@ -31,14 +29,10 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         )
         return user
 
-
 class AdminUserUpdateSerializer(serializers.ModelSerializer):
-    """Serializer for admins to update user details like role and lock status."""
     class Meta:
         model = User
-        # Define the fields an admin is allowed to change
-        fields = ['role', 'balance', 'is_locked']
-
+        fields = ['role', 'balance', 'is_locked', 'rating']
 
 class AdminCreditUpdateSerializer(serializers.ModelSerializer):
     """
@@ -55,6 +49,7 @@ class AdminCreditUpdateSerializer(serializers.ModelSerializer):
         # We will move this logic to the view.
         return value
 
+
 class CreditSerializer(serializers.ModelSerializer):
     """Serializer for creating and viewing credit requests."""
     user = serializers.ReadOnlyField(source='user.username')
@@ -66,6 +61,7 @@ class CreditSerializer(serializers.ModelSerializer):
         fields = ['id', 'user', 'amount', 'months', 'interest_rate', 'monthly_payment', 'current_debt', 'status', 'created_at']
         # User only provides amount and months. The rest is calculated/set by the backend.
         read_only_fields = ['interest_rate', 'monthly_payment', 'current_debt', 'status']
+
 
 class CreditPaymentSerializer(serializers.Serializer):
     """
@@ -87,11 +83,12 @@ class MicroloanSerializer(serializers.ModelSerializer):
 
 
 class TransactionSerializer(serializers.ModelSerializer):
-    """Read-only serializer for viewing transaction history."""
+    from_card = serializers.CharField(source="from_card.card_number", read_only=True)
+    to_card = serializers.CharField(source="to_card.card_number", read_only=True)
+
     class Meta:
         model = Transaction
-        fields = ['id', 'type', 'amount', 'timestamp', 'status', 'comments']
-
+        fields = ['id', 'type', 'amount', 'timestamp', 'status', 'comments', 'from_card', 'to_card']
 
 class DepositSerializer(serializers.Serializer):
     """
@@ -159,3 +156,91 @@ class LoginSerializer(serializers.Serializer):
         user.save(update_fields=['failed_attempts'])
         attrs['user'] = authenticated_user
         return attrs
+
+
+class CardSerializer(serializers.ModelSerializer):
+    user = serializers.ReadOnlyField(source="user.username")
+
+    class Meta:
+        model = Card
+        fields = ["id", "user", "card_number", "balance", "status", "created_at"]
+        read_only_fields = ["balance", "status", "created_at"]
+
+class CardTransferSerializer(serializers.Serializer):
+    """Serializer for transferring money between cards with 1% commission."""
+    from_card_id = serializers.IntegerField()
+    to_card_id = serializers.IntegerField()
+    amount = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal("0.01"))
+
+    def validate(self, attrs):
+        from_card_id = attrs["from_card_id"]
+        to_card_id = attrs["to_card_id"]
+        amount = attrs["amount"]
+
+        if from_card_id == to_card_id:
+            raise serializers.ValidationError("Cannot transfer to the same card.")
+
+        try:
+            from_card = Card.objects.get(id=from_card_id)
+        except Card.DoesNotExist:
+            raise serializers.ValidationError("Source card not found.")
+
+        try:
+            to_card = Card.objects.get(id=to_card_id)
+        except Card.DoesNotExist:
+            raise serializers.ValidationError("Destination card not found.")
+
+        if from_card.status != Card.Status.ACTIVE or to_card.status != Card.Status.ACTIVE:
+            raise serializers.ValidationError("Both cards must be ACTIVE.")
+
+        commission = (amount * Decimal("0.01")).quantize(Decimal("0.01"))
+        total_to_withdraw = amount + commission
+
+        if from_card.balance < total_to_withdraw:
+            raise serializers.ValidationError("Not enough money on the source card (including 1% commission).")
+
+        attrs["from_card"] = from_card
+        attrs["to_card"] = to_card
+        attrs["commission"] = commission
+        return attrs
+
+    def save(self, **kwargs):
+        user = self.context["request"].user
+        from_card = self.validated_data["from_card"]
+        to_card = self.validated_data["to_card"]
+        amount = self.validated_data["amount"]
+        commission = self.validated_data["commission"]
+
+        total_to_withdraw = amount + commission
+
+        with db_transaction.atomic():
+            # Update card balances
+            from_card.balance -= total_to_withdraw
+            to_card.balance += amount
+            from_card.save(update_fields=["balance"])
+            to_card.save(update_fields=["balance"])
+
+            # History for sender
+            Transaction.objects.create(
+                user=user,
+                type=Transaction.Type.CARD_TRANSFER,
+                amount=amount,
+                from_card=from_card,
+                to_card=to_card,
+                comments=f"Transfer to card {to_card.card_number} (1% commission {commission}).",
+            )
+
+            # Commission as a separate transaction (bank's profit).
+            Transaction.objects.create(
+                user=user,
+                type=Transaction.Type.COMMISSION,
+                amount=commission,
+                from_card=from_card,
+                comments="1% commission for card transfer.",
+            )
+
+        return {
+            "from_card_balance": from_card.balance,
+            "to_card_balance": to_card.balance,
+            "commission": commission,
+        }
