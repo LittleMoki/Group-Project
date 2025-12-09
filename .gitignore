@@ -67,6 +67,11 @@ local_settings.py
 db.sqlite3
 db.sqlite3-journal
 
+# Django migrations
+# We are ignoring migrations to have a single source of truth in models.py
+*/migrations/*.py
+!*/migrations/__init__.py
+
 # Static and media files
 /media/
 /staticfiles/
