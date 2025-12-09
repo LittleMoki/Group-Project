@@ -1,38 +1,28 @@
 from django.urls import path
-from .views import (
-    UserListView,
-    UserRegistrationView,
-    AdminUserDetailUpdateView,
-    AdminCreditManageView,
-    CreditListCreateView,
-    CreditDetailView,
-    CreditPaymentView,
-    CreditFullRepaymentView,
-    CreditPartialRepaymentView,
-    TransactionHistoryView,
-    DepositView,
-    WithdrawView,
-    LoginView,
-    CardListCreateView,
-    CardTransferView,
-    )
+from . import views
 
 urlpatterns = [
-	# ADMIN API
-	path('admin/users/<int:pk>/', AdminUserDetailUpdateView.as_view(), name='admin-user-detail-update'),
-    path('admin/credits/<int:pk>/', AdminCreditManageView.as_view(), name='admin-credit-manage'),
-	# USERS API
-    path('users/', UserListView.as_view(), name='user-list'),
-    path('register/', UserRegistrationView.as_view(), name='user-register'),
-    path('login/', LoginView.as_view(), name='user-login'),
-    path('credits/', CreditListCreateView.as_view(), name='credit-list-create'),
-    path('credits/<int:pk>/', CreditDetailView.as_view(), name='credit-detail'),
-    path('credits/<int:pk>/pay/', CreditPaymentView.as_view(), name='credit-pay'),
-    path('credits/<int:pk>/repay-full/', CreditFullRepaymentView.as_view(), name='credit-repay-full'),
-    path('credits/<int:pk>/repay-partial/', CreditPartialRepaymentView.as_view(), name='credit-repay-partial'),
-    path('history/', TransactionHistoryView.as_view(), name='transaction-history'),
-    path('deposit/', DepositView.as_view(), name='deposit'),
-    path('withdraw/', WithdrawView.as_view(), name='withdraw'),
-    path("cards/", CardListCreateView.as_view(), name="cards"),
-    path("cards/transfer/", CardTransferView.as_view(), name="card-transfer"),
+    # --- User and Authentication ---
+    path('register/', views.UserRegistrationView.as_view(), name='user-register'),
+    path('login/', views.LoginView.as_view(), name='user-login'),
+    path('profile/', views.UserProfileView.as_view(), name='user-profile'),
+    path('users/', views.UserListView.as_view(), name='user-list'),
+    path('users/<int:pk>/', views.AdminUserDetailUpdateView.as_view(), name='admin-user-detail'),
+
+    # --- Credits ---
+    path('credits/', views.CreditListCreateView.as_view(), name='credit-list-create'),
+    path('credits/<int:pk>/', views.CreditDetailView.as_view(), name='credit-detail'),
+    path('credits/<int:pk>/manage/', views.AdminCreditManageView.as_view(), name='admin-credit-manage'),
+    path('credits/<int:pk>/pay/', views.CreditPaymentView.as_view(), name='credit-pay'),
+    path('credits/<int:pk>/repay-full/', views.CreditFullRepaymentView.as_view(), name='credit-repay-full'),
+    path('credits/<int:pk>/repay-partial/', views.CreditPartialRepaymentView.as_view(), name='credit-repay-partial'),
+
+    # --- Transactions & Balance ---
+    path('transactions/', views.TransactionHistoryView.as_view(), name='transaction-history'),
+    path('deposit/', views.DepositView.as_view(), name='deposit'),
+    path('withdraw/', views.WithdrawView.as_view(), name='withdraw'),
+
+    # --- Cards ---
+    path('cards/', views.CardListCreateView.as_view(), name='card-list-create'),
+    path('cards/transfer/', views.CardTransferView.as_view(), name='card-transfer'),
 ]

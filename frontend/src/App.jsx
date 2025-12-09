@@ -26,6 +26,7 @@ function App() {
 					<Route path='profile' element={<Profile/>} />
 					<Route path='transactions' element={<Transactions/>} />
 					<Route path='credits' element={<Credits/>} />
+					<Route path='settings' element={'Settings'} />
 				</Route>
 			</Routes>
 		</QueryClientProvider>

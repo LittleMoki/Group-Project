@@ -38,7 +38,7 @@ const Login = () => {
 				sameSite: 'strict',
 			})
 
-			navigate('/dashboard')
+			navigate('/dashboard/profile')
 		},
 		onError: error => {
 			toaster.create({
