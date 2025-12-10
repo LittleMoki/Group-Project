@@ -8,8 +8,8 @@ from django.shortcuts import render
 from django.urls import path, reverse
 from django import forms
 from decimal import Decimal
-from datetime import timedelta  # 👈 добавили это
-from .models import User, Credit, Transaction, Card  # 👈 добавили Card
+from datetime import timedelta  
+from .models import User, Credit, Transaction, Card  
 
 
 class TransactionAmountForm(forms.Form):
@@ -103,17 +103,6 @@ class CustomUserAdmin(UserAdmin):
         }
         return render(request, 'admin/api/user/action_form.html', context)
 
-    @admin.action(description='Deposit funds to selected users')
-    def deposit_action(self, request, queryset):
-        if 'post' in request.POST:
-            return self.process_transaction(request)
-        return self._create_action_view(request, queryset, 'deposit', 'Deposit Funds')
-
-    @admin.action(description='Withdraw funds from selected users')
-    def withdraw_action(self, request, queryset):
-        if 'post' in request.POST:
-            return self.process_transaction(request)
-        return self._create_action_view(request, queryset, 'withdraw', 'Withdraw Funds')
 
 
 # Register your custom User model with the customized admin class
