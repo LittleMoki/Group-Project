@@ -5,7 +5,7 @@ import Dashboard from './components/Dashboard'
 import ProtectedRoute from './ProtectedRoute'
 import { Profile } from './ui/Profile'
 import Transactions from './ui/Transactions'
-import { Credits } from './ui/Credits'
+import Credits from './ui/Credits'
 
 // Создаем клиент
 const queryClient = new QueryClient()

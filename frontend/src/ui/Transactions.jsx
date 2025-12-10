@@ -66,11 +66,9 @@ const Transactions = () => {
 		)
 	}
 
-	// Вычисляем данные для текущей страницы
 	const startIndex = (currentPage - 1) * pageSize
 	const endIndex = startIndex + pageSize
 	const paginatedData = data.slice(startIndex, endIndex)
-	// const pageCount = Math.ceil(data.length / pageSize)
 
 	return (
 		<Stack>
@@ -78,19 +76,19 @@ const Transactions = () => {
 			<Table.Root>
 				<Table.Header>
 					<Table.Row>
-						<Table.ColumnHeader>Type</Table.ColumnHeader>
-						<Table.ColumnHeader>Amount</Table.ColumnHeader>
-						<Table.ColumnHeader>Status</Table.ColumnHeader>
-						<Table.ColumnHeader>Time</Table.ColumnHeader>
+						<Table.ColumnHeader textAlign='center'>Type</Table.ColumnHeader>
+						<Table.ColumnHeader textAlign='center'>Amount</Table.ColumnHeader>
+						<Table.ColumnHeader textAlign='center'>Status</Table.ColumnHeader>
+						<Table.ColumnHeader textAlign='center'>Time</Table.ColumnHeader>
 					</Table.Row>
 				</Table.Header>
 				<Table.Body h='225px'>
 					{paginatedData.map(transactions => (
 						<Table.Row key={transactions.id}>
-							<Table.Cell>{transactions.type}</Table.Cell>
-							<Table.Cell>{transactions.amount}</Table.Cell>
-							<Table.Cell>{transactions.status}</Table.Cell>
-							<Table.Cell>
+							<Table.Cell textAlign='center'>{transactions.type}</Table.Cell>
+							<Table.Cell textAlign='center'>{transactions.amount}</Table.Cell>
+							<Table.Cell textAlign='center'>{transactions.status}</Table.Cell>
+							<Table.Cell textAlign='center'>
 								{new Date(transactions.timestamp).toLocaleString()}
 							</Table.Cell>
 						</Table.Row>
