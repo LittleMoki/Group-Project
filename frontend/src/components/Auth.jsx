@@ -1,6 +1,6 @@
-import Login from '../ui/Login'
-import Registration from '../ui/Registration'
 import { Card, Tabs } from '@chakra-ui/react'
+import Login from '../module/Login'
+import Registration from '../module/Registration'
 
 export const Auth = () => {
 	return (

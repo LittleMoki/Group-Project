@@ -4,25 +4,9 @@ import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import Cookies from 'js-cookie'
 import { useNavigate } from 'react-router-dom'
-
+import { registerUser } from '../services/auth'
 
 // Функция для отправки данных на бэкенд
-const registerUser = async userData => {
-	const response = await fetch('/api/register/', {
-		method: 'POST',
-		headers: {
-			'Content-Type': 'application/json',
-		},
-		body: JSON.stringify(userData),
-	})
-
-	if (!response.ok) {
-		const errorData = await response.json()
-		throw new Error(errorData.message || 'Registration failed')
-	}
-
-	return response.json()
-}
 
 const Registration = () => {
 	const [userName, setUserName] = useState('')
@@ -30,15 +14,14 @@ const Registration = () => {
 	const [password, setPassword] = useState('')
 	const navigate = useNavigate()
 
-
 	const mutation = useMutation({
 		mutationFn: registerUser,
 		onSuccess: data => {
 			Cookies.set('accessToken', data.token, {
-							expires: 1,
-							secure: true,
-							sameSite: 'strict',
-						})
+				expires: 1,
+				secure: true,
+				sameSite: 'strict',
+			})
 			navigate('/dashboard/profile')
 		},
 		onError: error => {

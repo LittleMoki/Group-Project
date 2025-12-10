@@ -12,10 +12,9 @@ urlpatterns = [
     # --- Credits ---
     path('credits/', views.CreditListCreateView.as_view(), name='credit-list-create'),
     path('credits/<int:pk>/', views.CreditDetailView.as_view(), name='credit-detail'),
-    path('credits/<int:pk>/manage/', views.AdminCreditManageView.as_view(), name='admin-credit-manage'),
+    path('admin/credits/<int:pk>/', views.AdminCreditManageView.as_view(), name='admin-credit-manage'),
     path('credits/<int:pk>/pay/', views.CreditPaymentView.as_view(), name='credit-pay'),
     path('credits/<int:pk>/repay-full/', views.CreditFullRepaymentView.as_view(), name='credit-repay-full'),
-    path('credits/<int:pk>/repay-partial/', views.CreditPartialRepaymentView.as_view(), name='credit-repay-partial'),
 
     # --- Transactions & Balance ---
     path('transactions/', views.TransactionHistoryView.as_view(), name='transaction-history'),

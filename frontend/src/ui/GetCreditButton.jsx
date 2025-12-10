@@ -1,17 +1,17 @@
 import { Button } from '@chakra-ui/react'
-import contactDialog from './GetCredit'
+import GetCredit from './GetCredit'
 
 const GetCreditButton = () => {
 	return (
 		<>
 			<Button
 				onClick={() => {
-					contactDialog.open('form', { title: 'Credit credantials' })
+					GetCredit.open('form', { title: 'Credit credantials' })
 				}}
 			>
 				Get credit
 			</Button>
-			<contactDialog.Viewport />
+			<GetCredit.Viewport />
 		</>
 	)
 }

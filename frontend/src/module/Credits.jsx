@@ -1,40 +1,21 @@
 import {
-	Alert,
 	Box,
-	Button,
 	ButtonGroup,
 	Flex,
 	Heading,
 	IconButton,
 	Pagination,
-	Spinner,
 	Stack,
 	Table,
 } from '@chakra-ui/react'
 import { useQuery } from '@tanstack/react-query'
-import Cookies from 'js-cookie'
 import { useState } from 'react'
 import { LuChevronLeft, LuChevronRight } from 'react-icons/lu'
-import GetCreditButton from './GetCreditButton'
-
-const fetchCredits = async () => {
-	const token = Cookies.get('accessToken')
-	if (!token) {
-		throw new Error('Not authenticated')
-	}
-
-	const response = await fetch('/api/credits/', {
-		headers: {
-			Authorization: `Bearer ${token}`,
-		},
-	})
-
-	if (!response.ok) {
-		throw new Error('Failed to fetch profile data')
-	}
-
-	return response.json()
-}
+import CreditPayButton from '../ui/CreditPayButton'
+import Error from '../ui/Error'
+import GetCreditButton from '../ui/GetCreditButton'
+import Loading from '../ui/Loading'
+import { fetchCredits } from './../services/credits'
 
 const Credits = () => {
 	const [currentPage, setCurrentPage] = useState(1)
@@ -43,30 +24,14 @@ const Credits = () => {
 	const { data, isLoading, isError, error } = useQuery({
 		queryKey: ['credits'],
 		queryFn: fetchCredits,
-		// Данные считаются "свежими" в течение 5 минут, что предотвращает лишние запросы.
-		// staleTime: 1000 * 60 * 5, // 5 минут
-		// // Отключаем повторный запрос при фокусе на окне.
-		// refetchOnWindowFocus: false,
 	})
 
 	if (isLoading) {
-		return (
-			<Box display='flex' justifyContent='center' alignItems='center' h='100%'>
-				<Spinner size='xl' />
-			</Box>
-		)
+		return <Loading />
 	}
 
 	if (isError) {
-		return (
-			<Alert.Root status='error'>
-				<Alert.Indicator />
-				<Alert.Content>
-					<Alert.Title>Error</Alert.Title>
-					<Alert.Description>{error.message}</Alert.Description>
-				</Alert.Content>
-			</Alert.Root>
-		)
+		return <Error message={error.message} />
 	}
 
 	const startIndex = (currentPage - 1) * pageSize
@@ -77,9 +42,9 @@ const Credits = () => {
 		<Stack>
 			<Flex justifyContent='space-between' alignItems='center' px={3}>
 				<Heading mt={6}>Credits</Heading>
-				<GetCreditButton/>
+				<GetCreditButton />
 			</Flex>
-			<Table.Root>
+			<Table.Root striped>
 				<Table.Header>
 					<Table.Row>
 						<Table.ColumnHeader textAlign='center'>Amount</Table.ColumnHeader>
@@ -95,9 +60,10 @@ const Credits = () => {
 							Current debt
 						</Table.ColumnHeader>
 						<Table.ColumnHeader textAlign='center'>Time</Table.ColumnHeader>
+						<Table.ColumnHeader textAlign='center'>Pay</Table.ColumnHeader>
 					</Table.Row>
 				</Table.Header>
-				<Table.Body h='225px'>
+				<Table.Body h='305px'>
 					{paginatedData.map(credit => (
 						<Table.Row key={credit.id}>
 							<Table.Cell textAlign='center'>{credit.amount}</Table.Cell>
@@ -110,6 +76,14 @@ const Credits = () => {
 							<Table.Cell textAlign='center'>{credit.current_debt}</Table.Cell>
 							<Table.Cell textAlign='center'>
 								{new Date(credit.created_at).toLocaleString()}
+							</Table.Cell>
+							<Table.Cell textAlign='center'>
+								{credit.status === 'ACTIVE' || credit.status === 'OVERDUE' ? (
+									<CreditPayButton id={credit.id} />
+								) : (
+									credit.status.charAt(0).toUpperCase() +
+									credit.status.slice(1).toLowerCase()
+								)}
 							</Table.Cell>
 						</Table.Row>
 					))}
