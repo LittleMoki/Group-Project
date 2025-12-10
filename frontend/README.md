@@ -1,16 +1,87 @@
-# React + Vite
+# Frontend-приложение для "Banking App"
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Это клиентская часть проекта, разработанная с использованием **React** и **Vite**. Приложение предоставляет пользовательский интерфейс для взаимодействия с банковским API.
 
-Currently, two official plugins are available:
+---
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## 🚀 Установка и запуск
 
-## React Compiler
+### 1. Предварительные требования
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- Node.js (версия 18.x или выше) и `npm` или `yarn`.
+- Запущенный backend-сервер.
 
-## Expanding the ESLint configuration
+### 2. Установка
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+1.  Перейдите в директорию проекта:
+    ```bash
+    cd frontend
+    ```
+2.  Установите зависимости:
+    ```bash
+    npm install
+    ```
+
+### 3. Настройка
+
+Убедитесь, что в файле `vite.config.js` настроен прокси для перенаправления API-запросов на backend-сервер. Это позволяет избежать проблем с CORS во время разработки.
+
+```javascript
+// vite.config.js
+export default defineConfig({
+	// ...
+	server: {
+		proxy: {
+			'/api': {
+				target: 'http://127.0.0.1:8000', // Адрес вашего backend-сервера
+				changeOrigin: true,
+			},
+		},
+	},
+})
+```
+
+### 4. Запуск
+
+```bash
+npm run dev
+```
+
+Приложение будет доступно по адресу, указанному в консоли (обычно `http://localhost:5173`).
+
+---
+
+## 🏛️ Архитектура и структура проекта
+
+Проект построен на современных практиках разработки React-приложений. Соблюдение этой структуры обязательно для поддержания чистоты и масштабируемости кодовой базы.
+
+### Ключевые технологии
+
+- **Фреймворк**: React
+- **Сборщик**: Vite
+- **UI-библиотека**: Chakra UI
+- **Управление состоянием сервера (Server State)**: TanStack Query (React Query)
+- **Маршрутизация**: React Router DOM
+- **Работа с Cookies**: js-cookie
+
+### Структура директорий (`src/`)
+
+- **`src/components/`**: Содержит переиспользуемые, "глупые" (dumb) UI-компоненты, которые не зависят от бизнес-логики приложения (например, кастомные кнопки, инпуты, тостеры).
+
+- **`src/module/`**: Здесь находятся "умные" (smart) компоненты или "фичи". Каждый файл представляет собой крупный блок функциональности или целую страницу (например, `Profile.jsx`, `Registration.jsx`). Эти компоненты отвечают за загрузку данных и управление состоянием своей фичи.
+
+- **`src/ui/`**: Содержит более сложные, но всё ещё переиспользуемые UI-компоненты, которые могут иметь собственное внутреннее состояние, но не привязаны к глобальной бизнес-логике. Пример: `CreditPay.jsx` — компонент-диалог для оплаты кредита, который можно вызвать из разных частей приложения.
+
+- **`src/services/`**: В этой директории находится логика взаимодействия с API. Каждая функция здесь отвечает за конкретный API-запрос (например, `fetchProfile`, `registerUser`). Это позволяет отделить логику получения данных от их отображения в компонентах.
+
+- **`src/hooks/`**: Для пользовательских хуков, которые инкапсулируют сложную логику и могут быть переиспользованы в разных компонентах (например, `useAuth`).
+
+- **`src/pages/`**: Компоненты-страницы, которые собираются из `module` и `ui` компонентов и связываются с маршрутами в `App.jsx`.
+
+### Принципы работы
+
+1.  **Разделение ответственности**: Логика запросов к API находится в `services`, управление состоянием этих запросов (кэширование, обновление) — в `React Query` внутри компонентов из `module`, а отображение — в `ui` и `components`.
+2.  **Аутентификация**: После успешного логина или регистрации JWT-токен сохраняется в `secure http-only cookie` с помощью `js-cookie`. Все последующие запросы из `services` должны считывать этот токен и добавлять его в заголовок `Authorization`.
+3.  **Управление состоянием**: Для данных, получаемых с сервера, **всегда** используйте `React Query`. Локальное состояние компонентов (например, состояние полей формы) управляется с помощью `useState`.
+
+> **Для новых разработчиков:** При добавлении новой функциональности (например, "Депозиты") создайте новый файл `Deposit.jsx` в `src/module/`, необходимые функции для API-запросов в `src/services/`, а переиспользуемые элементы интерфейса — в `src/ui/` или `src/components/`.
