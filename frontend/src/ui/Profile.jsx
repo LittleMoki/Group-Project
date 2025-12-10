@@ -10,7 +10,7 @@ import {
 } from '@chakra-ui/react'
 import { useQuery } from '@tanstack/react-query'
 import Cookies from 'js-cookie'
-
+// TODO: Добавить возможность редактирования профиля
 const fetchProfile = async () => {
 	const token = Cookies.get('accessToken')
 	if (!token) {
@@ -29,11 +29,15 @@ const fetchProfile = async () => {
 
 	return response.json()
 }
-
+// TODO Придумать еще по лучше чтобы при изминение данных оно обновляла их
 export const Profile = () => {
 	const { data, isLoading, isError, error } = useQuery({
 		queryKey: ['profile'],
 		queryFn: fetchProfile,
+		// Данные считаются "свежими" в течение 5 минут, что предотвращает лишние запросы.
+		staleTime: 1000 * 60 * 5, // 5 минут
+		// Отключаем повторный запрос при фокусе на окне.
+		refetchOnWindowFocus: false,
 	})
 
 	if (isLoading) {
@@ -100,7 +104,7 @@ export const Profile = () => {
 				</Stat.Root>
 				<Stat.Root>
 					<Stat.Label>Account Status</Stat.Label>
-					<Stat.ValueText	>
+					<Stat.ValueText>
 						{data.is_locked ? 'Locked' : 'Active'}
 					</Stat.ValueText>
 				</Stat.Root>
