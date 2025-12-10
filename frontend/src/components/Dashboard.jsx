@@ -50,6 +50,14 @@ const Dashboard = () => {
 						w='full'
 						mt={3}
 						colorScheme='red'
+						onClick={() => navigate('/dashboard/cards')}
+					>
+						Cards
+					</Button>
+					<Button
+						w='full'
+						mt={3}
+						colorScheme='red'
 						onClick={() => navigate('/dashboard/settings')}
 					>
 						Settings

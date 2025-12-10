@@ -57,9 +57,16 @@ class UserProfileView(generics.RetrieveAPIView):
     serializer_class = UserSerializer
     permission_classes = [permissions.IsAuthenticated]
 
-    def get_object(self):
-        # The object is simply the currently authenticated user
-        return self.request.user
+    def get(self, request, *args, **kwargs):
+        user = self.request.user
+        # Принудительно ограничиваем рейтинг максимальным значением 20
+        if user.rating > 20:
+            user.rating = 20
+            # Сохраняем изменение в базе данных, если оно было необходимо
+            user.save(update_fields=['rating'])
+            
+        serializer = self.get_serializer(user)
+        return Response(serializer.data)
 
 class AdminUserDetailUpdateView(generics.RetrieveUpdateAPIView):
     """View for an Admin to retrieve and update a user's details."""
@@ -294,63 +301,6 @@ class CreditFullRepaymentView(generics.GenericAPIView):
             check_and_lock_user_for_debt(user)
 
         response_serializer = self.get_serializer(credit)
-        return Response(response_serializer.data, status=status.HTTP_200_OK)
-
-class CreditPartialRepaymentView(generics.GenericAPIView):
-    """
-    View for a user to make a partial early repayment on a credit,
-    which will trigger a recalculation of the monthly payment.
-    """
-    serializer_class = CreditPaymentSerializer
-    permission_classes = [permissions.IsAuthenticated]
-
-    def post(self, request, *args, **kwargs):
-        serializer = self.get_serializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        
-        payment_amount = serializer.validated_data['amount']
-        user = request.user
-        credit_pk = self.kwargs.get('pk')
-
-        with db_transaction.atomic():
-            try:
-                user = User.objects.select_for_update().get(pk=user.pk)
-                credit = Credit.objects.select_for_update().get(pk=credit_pk, user=user)
-            except Credit.DoesNotExist:
-                return Response({"error": "Credit not found or you do not have permission to access it."}, status=status.HTTP_404_NOT_FOUND)
-
-            if credit.status not in [Credit.Status.ACTIVE, Credit.Status.OVERDUE]:
-                return Response({"error": f"You can only make payments on ACTIVE or OVERDUE credits. This credit is {credit.status}."}, status=status.HTTP_400_BAD_REQUEST)
-            
-            if payment_amount > user.balance:
-                return Response({"error": "Insufficient balance to make this payment."}, status=status.HTTP_400_BAD_REQUEST)
-
-            if payment_amount >= credit.current_debt:
-                return Response({"error": "Payment amount is greater than or equal to the current debt. Use the 'repay-full' endpoint instead."}, status=status.HTTP_400_BAD_REQUEST)
-
-            # --- Apply payment and recalculate monthly payment ---
-            user.balance -= payment_amount
-            credit.current_debt -= payment_amount
-
-            # Recalculate monthly payment based on the new principal (current_debt)
-            # Note: A more accurate calculation would use the remaining term, not the original term.
-            # This is a simplification.
-            monthly_rate = (credit.interest_rate / 100) / 12
-            n_months = credit.months
-            if n_months > 0 and monthly_rate > 0:
-                annuity_factor = (monthly_rate * (1 + monthly_rate) ** n_months) / ((1 + monthly_rate) ** n_months - 1)
-                new_monthly_payment = credit.current_debt * annuity_factor
-                credit.monthly_payment = new_monthly_payment
-
-            user.save(update_fields=['balance'])
-            credit.save(update_fields=['current_debt', 'monthly_payment'])
-
-            Transaction.objects.create(user=user, type=Transaction.Type.PAYMENT, amount=payment_amount, comments=f"Partial early repayment for Credit #{credit.id}")
-
-            # Check if the user can be unlocked after partial repayment
-            check_and_lock_user_for_debt(user)
-
-        response_serializer = CreditSerializer(credit)
         return Response(response_serializer.data, status=status.HTTP_200_OK)
 
 

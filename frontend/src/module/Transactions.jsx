@@ -1,37 +1,18 @@
 import {
-	Alert,
 	Box,
 	ButtonGroup,
 	Heading,
 	IconButton,
 	Pagination,
-	Spinner,
 	Stack,
 	Table,
 } from '@chakra-ui/react'
 import { useQuery } from '@tanstack/react-query'
-import Cookies from 'js-cookie'
 import { useState } from 'react'
 import { LuChevronLeft, LuChevronRight } from 'react-icons/lu'
-
-const fetchTransactions = async () => {
-	const token = Cookies.get('accessToken')
-	if (!token) {
-		throw new Error('Not authenticated')
-	}
-
-	const response = await fetch('/api/transactions/', {
-		headers: {
-			Authorization: `Bearer ${token}`,
-		},
-	})
-
-	if (!response.ok) {
-		throw new Error('Failed to fetch profile data')
-	}
-
-	return response.json()
-}
+import { fetchTransactions } from './../services/transactions'
+import Error from './../ui/Error'
+import Loading from './../ui/Loading'
 
 const Transactions = () => {
 	const [currentPage, setCurrentPage] = useState(1)
@@ -40,30 +21,14 @@ const Transactions = () => {
 	const { data, isLoading, isError, error } = useQuery({
 		queryKey: ['transactions'],
 		queryFn: fetchTransactions,
-		// Данные считаются "свежими" в течение 5 минут, что предотвращает лишние запросы.
-		// staleTime: 1000 * 60 * 5, // 5 минут
-		// // Отключаем повторный запрос при фокусе на окне.
-		// refetchOnWindowFocus: false,
 	})
 
 	if (isLoading) {
-		return (
-			<Box display='flex' justifyContent='center' alignItems='center' h='100%'>
-				<Spinner size='xl' />
-			</Box>
-		)
+		return <Loading />
 	}
 
 	if (isError) {
-		return (
-			<Alert.Root status='error'>
-				<Alert.Indicator />
-				<Alert.Content>
-					<Alert.Title>Error</Alert.Title>
-					<Alert.Description>{error.message}</Alert.Description>
-				</Alert.Content>
-			</Alert.Root>
-		)
+		return <Error message={error.message} />
 	}
 
 	const startIndex = (currentPage - 1) * pageSize
@@ -73,12 +38,13 @@ const Transactions = () => {
 	return (
 		<Stack>
 			<Heading mt={6}>Transactions</Heading>
-			<Table.Root>
+			<Table.Root striped>
 				<Table.Header>
 					<Table.Row>
 						<Table.ColumnHeader textAlign='center'>Type</Table.ColumnHeader>
 						<Table.ColumnHeader textAlign='center'>Amount</Table.ColumnHeader>
 						<Table.ColumnHeader textAlign='center'>Status</Table.ColumnHeader>
+						<Table.ColumnHeader textAlign='center'>Comment</Table.ColumnHeader>
 						<Table.ColumnHeader textAlign='center'>Time</Table.ColumnHeader>
 					</Table.Row>
 				</Table.Header>
@@ -88,6 +54,9 @@ const Transactions = () => {
 							<Table.Cell textAlign='center'>{transactions.type}</Table.Cell>
 							<Table.Cell textAlign='center'>{transactions.amount}</Table.Cell>
 							<Table.Cell textAlign='center'>{transactions.status}</Table.Cell>
+							<Table.Cell textAlign='center'>
+								{transactions.comments}
+							</Table.Cell>
 							<Table.Cell textAlign='center'>
 								{new Date(transactions.timestamp).toLocaleString()}
 							</Table.Cell>

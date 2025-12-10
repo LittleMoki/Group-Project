@@ -33,7 +33,7 @@ const applyForCredit = async creditData => {
 	return response.json()
 }
 
-const contactDialog = createOverlay(props => {
+const GetCredit = createOverlay(props => {
 	const { title, ...rest } = props
 	const [amount, setAmount] = useState('')
 	const [months, setMonths] = useState('')
@@ -100,4 +100,4 @@ const contactDialog = createOverlay(props => {
 	)
 })
 
-export default contactDialog
+export default GetCredit

@@ -5,24 +5,7 @@ import { useMutation } from '@tanstack/react-query'
 import Cookies from 'js-cookie'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-
-// Функция для отправки данных на бэкенд
-const loginUser = async userData => {
-	const response = await fetch('/api/login/', {
-		method: 'POST',
-		headers: {
-			'Content-Type': 'application/json',
-		},
-		body: JSON.stringify(userData),
-	})
-
-	if (!response.ok) {
-		const errorData = await response.json()
-		throw new Error(errorData.message || 'Login failed')
-	}
-
-	return response.json()
-}
+import { loginUser } from './../services/auth';
 
 const Login = () => {
 	const [userName, setUserName] = useState('')
