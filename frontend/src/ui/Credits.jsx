@@ -1,7 +1,9 @@
 import {
 	Alert,
 	Box,
+	Button,
 	ButtonGroup,
+	Flex,
 	Heading,
 	IconButton,
 	Pagination,
@@ -13,6 +15,7 @@ import { useQuery } from '@tanstack/react-query'
 import Cookies from 'js-cookie'
 import { useState } from 'react'
 import { LuChevronLeft, LuChevronRight } from 'react-icons/lu'
+import GetCreditButton from './GetCreditButton'
 
 const fetchCredits = async () => {
 	const token = Cookies.get('accessToken')
@@ -72,7 +75,10 @@ const Credits = () => {
 
 	return (
 		<Stack>
-			<Heading mt={6}>Credits</Heading>
+			<Flex justifyContent='space-between' alignItems='center' px={3}>
+				<Heading mt={6}>Credits</Heading>
+				<GetCreditButton/>
+			</Flex>
 			<Table.Root>
 				<Table.Header>
 					<Table.Row>
