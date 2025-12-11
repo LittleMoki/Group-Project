@@ -19,7 +19,6 @@ export const fetchCredits = async () => {
 	return response.json()
 }
 
-
 export const payForCredit = async ({ id, amount, paymentType, card_id }) => {
 	const token = Cookies.get('accessToken')
 	if (!token) {
@@ -48,7 +47,6 @@ export const payForCredit = async ({ id, amount, paymentType, card_id }) => {
 		const errorData = await response.json()
 		const errorMessage =
 			errorData.error || errorData.message || 'Failed to pay for credit'
-		// Для ошибок валидации бэкенд может возвращать объект с полями
 		if (typeof errorData === 'object' && errorData.amount) {
 			throw new Error(errorData.amount[0])
 		}
@@ -57,7 +55,6 @@ export const payForCredit = async ({ id, amount, paymentType, card_id }) => {
 
 	return response.json()
 }
-
 
 export const applyForCredit = async creditData => {
 	const token = Cookies.get('accessToken')
@@ -77,6 +74,29 @@ export const applyForCredit = async creditData => {
 	if (!response.ok) {
 		const errorData = await response.json()
 		throw new Error(errorData.error || 'Failed to apply for credit')
+	}
+
+	return response.json()
+}
+
+export const updateCreditStatus = async ({ id, status }) => {
+	const token = Cookies.get('accessToken')
+	if (!token) {
+		throw new Error('Not authenticated')
+	}
+
+	const response = await fetch(`/api/admin/credits/${id}/`, {
+		method: 'PATCH',
+		headers: {
+			'Content-Type': 'application/json',
+			Authorization: `Bearer ${token}`,
+		},
+		body: JSON.stringify({ status }),
+	})
+
+	if (!response.ok) {
+		const errorData = await response.json()
+		throw new Error(errorData.error || 'Failed to update credit status')
 	}
 
 	return response.json()

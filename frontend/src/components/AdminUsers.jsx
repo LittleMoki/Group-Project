@@ -11,6 +11,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { LuChevronLeft, LuChevronRight } from 'react-icons/lu'
 import { fetchAdminUsers } from '../services/adminUsers'
+import AdminStatusManager from '../ui/AdminStatusManager'
 import Error from '../ui/Error'
 import Loading from '../ui/Loading'
 
@@ -51,21 +52,32 @@ const AdminUsers = () => {
 							Is locked
 						</Table.ColumnHeader>
 						<Table.ColumnHeader textAlign='center'>Rating</Table.ColumnHeader>
+						<Table.ColumnHeader textAlign='center'>
+							Status manager
+						</Table.ColumnHeader>
 					</Table.Row>
 				</Table.Header>
 				<Table.Body h='225px'>
-					{paginatedData.map(user => (
-						<Table.Row key={user.id}>
-							<Table.Cell textAlign='center'>{user.username}</Table.Cell>
-							<Table.Cell textAlign='center'>{user.email}</Table.Cell>
-							<Table.Cell textAlign='center'>{user.role}</Table.Cell>
-							<Table.Cell textAlign='center'>{user.balance}</Table.Cell>
-							<Table.Cell textAlign='center'>
-								{user.is_locked ? 'Locked' : 'Active'}
-							</Table.Cell>
-							<Table.Cell textAlign='center'>{user.rating}</Table.Cell>
-						</Table.Row>
-					))}
+					{paginatedData
+						.filter(user => user.role === 'USER')
+						.map(user => (
+							<Table.Row key={user.id}>
+								<Table.Cell textAlign='center'>{user.username}</Table.Cell>
+								<Table.Cell textAlign='center'>{user.email}</Table.Cell>
+								<Table.Cell textAlign='center'>{user.role}</Table.Cell>
+								<Table.Cell textAlign='center'>{user.balance}</Table.Cell>
+								<Table.Cell textAlign='center'>
+									{user.is_locked ? 'Locked' : 'Active'}
+								</Table.Cell>
+								<Table.Cell textAlign='center'>{user.rating}</Table.Cell>
+								<Table.Cell >
+									<AdminStatusManager
+										userId={user.id}
+										isLocked={user.is_locked}
+									/>
+								</Table.Cell>
+							</Table.Row>
+						))}
 				</Table.Body>
 			</Table.Root>
 

@@ -10,7 +10,6 @@ const AdminDashboard = () => {
 
 	const handleLogout = () => {
 		Cookies.remove('accessToken')
-		// Очищаем кэш React Query, чтобы удалить данные старого пользователя
 		queryClient.removeQueries({ queryKey: ['user'] })
 		navigate('/')
 	}
@@ -39,6 +38,14 @@ const AdminDashboard = () => {
 						onClick={() => navigate('/admin/credits')}
 					>
 						Credits
+					</Button>
+					<Button
+						w='full'
+						mt={3}
+						colorScheme='red'
+						onClick={() => navigate('/admin/cards')}
+					>
+						Cards
 					</Button>
 					<Button w='full' my={3} colorScheme='red' onClick={handleLogout}>
 						Logout

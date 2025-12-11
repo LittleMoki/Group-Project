@@ -18,3 +18,26 @@ export const fetchAdminUsers = async () => {
 
 	return response.json()
 }
+
+export const updateUserStatus = async ({ id, is_locked }) => {
+	const token = Cookies.get('accessToken')
+	if (!token) {
+		throw new Error('Not authenticated')
+	}
+
+	const response = await fetch(`/api/users/${id}/`, {
+		method: 'PATCH',
+		headers: {
+			'Content-Type': 'application/json',
+			Authorization: `Bearer ${token}`,
+		},
+		body: JSON.stringify({ is_locked }),
+	})
+
+	if (!response.ok) {
+		const errorData = await response.json()
+		throw new Error(errorData.detail || 'Failed to update user status')
+	}
+
+	return response.json()
+}

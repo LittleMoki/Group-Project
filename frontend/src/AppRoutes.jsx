@@ -32,6 +32,7 @@ export const AppRoutes = () => {
 			>
 				<Route path='users' element={<AdminUsers />} />
 				<Route path='credits' element={<Credits />} />
+				<Route path='cards' element={<Cards />} />
 			</Route>
 			<Route
 				path='/dashboard'

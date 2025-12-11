@@ -12,7 +12,6 @@ class UserSerializer(serializers.ModelSerializer):
 
 
 class UserRegistrationSerializer(serializers.ModelSerializer):
-    """Serializer for creating new users (write-only)."""
     password = serializers.CharField(write_only=True, required=True, style={'input_type': 'password'})
 
     class Meta:
@@ -20,7 +19,6 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         fields = ('username', 'password', 'email')
 
     def create(self, validated_data):
-        # Use the create_user helper to properly hash the password
         user = User.objects.create_user(
             username=validated_data['username'],
             password=validated_data['password'],
@@ -32,26 +30,23 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
 class AdminUserUpdateSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ['role', 'is_locked', 'rating'] # Admin can't directly edit balance anymore
+        fields = ['role', 'is_locked', 'rating']
+
+class AdminCardUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Card
+        fields = ['status']
 
 class AdminCreditUpdateSerializer(serializers.ModelSerializer):
-    """
-    Serializer for an admin to manage a credit:
-    - Approve/Reject a PENDING credit.
-    - Update rates for an ACTIVE credit.
-    """
     class Meta:
         model = Credit
         fields = ['status', 'interest_rate', 'penalty_rate']
 
     def validate_status(self, value):
-        # This validation is now context-dependent (can only approve/reject PENDING)
-        # We will move this logic to the view.
         return value
 
 
 class CreditSerializer(serializers.ModelSerializer):
-    """Serializer for creating and viewing credit requests."""
     user = serializers.ReadOnlyField(source='user.username')
     card_id = serializers.IntegerField(write_only=True, required=True)
     amount = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal('0.01'), required=True)
@@ -60,11 +55,9 @@ class CreditSerializer(serializers.ModelSerializer):
     class Meta:
         model = Credit
         fields = ['id', 'user', 'card_id', 'amount', 'months', 'interest_rate', 'monthly_payment', 'current_debt', 'status', 'created_at']
-        # User only provides amount and months. The rest is calculated/set by the backend.
         read_only_fields = ['interest_rate', 'monthly_payment', 'current_debt', 'status']
 
     def validate_card_id(self, value):
-        """Check that the card exists and belongs to the user."""
         user = self.context['request'].user
         try:
             card = Card.objects.get(id=value, user=user)
@@ -76,18 +69,10 @@ class CreditSerializer(serializers.ModelSerializer):
 
 
 class CreditPaymentSerializer(serializers.Serializer):
-    """
-    Serializer for making a payment towards a credit.
-    Validates that the payment amount is a positive number.
-    """
     amount = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal('0.01'))
     card_id = serializers.IntegerField(write_only=True)
 
 class CreditFullRepaymentSerializer(serializers.Serializer):
-    """
-    Serializer for making a full repayment towards a credit.
-    Only requires the card_id.
-    """
     card_id = serializers.IntegerField(write_only=True)
 
 class TransactionSerializer(serializers.ModelSerializer):
@@ -99,9 +84,6 @@ class TransactionSerializer(serializers.ModelSerializer):
         fields = ['id', 'type', 'amount', 'timestamp', 'status', 'comments', 'from_card', 'to_card']
 
 class DepositSerializer(serializers.Serializer):
-    """
-    Serializer for deposit operations.
-    """
     amount = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal('0.01'))
     card_id = serializers.IntegerField(write_only=True)
 
@@ -112,24 +94,16 @@ class DepositSerializer(serializers.Serializer):
 
 
 class WithdrawSerializer(serializers.Serializer):
-    """
-    Serializer for withdraw operations.
-    """
     amount = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal('0.01'))
     card_id = serializers.IntegerField(write_only=True)
 
     def validate_amount(self, value):
         if value <= 0:
             raise serializers.ValidationError("Amount must be positive.")
-        # Further balance validation will happen in the view to access request.user
         return value
 
 
 class LoginSerializer(serializers.Serializer):
-    """
-    Serializer for user login. Handles authentication and locking out users
-    after too many failed login attempts.
-    """
     username = serializers.CharField(write_only=True)
     password = serializers.CharField(
         style={'input_type': 'password'},
@@ -177,7 +151,6 @@ class CardSerializer(serializers.ModelSerializer):
         read_only_fields = ["card_number", "balance", "status", "created_at"]
 
 class CardTransferSerializer(serializers.Serializer):
-    """Serializer for transferring money between cards with 1% commission."""
     from_card_number = serializers.CharField(max_length=16)
     to_card_number = serializers.CharField(max_length=16)
     amount = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal("0.01"))
@@ -200,7 +173,6 @@ class CardTransferSerializer(serializers.Serializer):
         except Card.DoesNotExist:
             raise serializers.ValidationError("Destination card not found.")
 
-        # Security check: Ensure the source card belongs to the authenticated user.
         if from_card.user != self.context['request'].user:
             raise serializers.ValidationError("The source card does not belong to you.")
 
@@ -228,17 +200,14 @@ class CardTransferSerializer(serializers.Serializer):
         total_to_withdraw = amount + commission
 
         with db_transaction.atomic():
-            # Update card balances
             from_card.balance -= total_to_withdraw
             to_card.balance += amount
             from_card.save(update_fields=["balance"])
             to_card.save(update_fields=["balance"])
 
-            # Повышаем рейтинг пользователя за активность
             user.rating += 1
             user.save(update_fields=["rating"])
 
-            # History for sender
             Transaction.objects.create(
                 user=user,
                 type=Transaction.Type.CARD_TRANSFER,
@@ -248,7 +217,6 @@ class CardTransferSerializer(serializers.Serializer):
                 comments=f"Transfer to card {to_card.card_number} (1% commission {commission}).",
             )
 
-            # Commission as a separate transaction (bank's profit).
             Transaction.objects.create(
                 user=user,
                 type=Transaction.Type.COMMISSION,

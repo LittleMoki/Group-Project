@@ -20,11 +20,11 @@ const Login = () => {
 				secure: true,
 				sameSite: 'strict',
 			})
-			
+
 			navigate('/dashboard/profile')
 		},
 		onError: error => {
-			toaster.create({
+			toaster.create({	
 				title: 'Login Failed',
 				description: error.message,
 				type: 'error',

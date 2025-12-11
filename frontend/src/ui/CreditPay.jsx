@@ -18,11 +18,10 @@ import { payForCredit } from '../services/credits'
 const CreditPay = createOverlay(props => {
 	const { title, id, ...rest } = props
 	const [amount, setAmount] = useState('')
-	const [selectedCard, setSelectedCard] = useState([]) // Use an array for the value
+	const [selectedCard, setSelectedCard] = useState([])
 	const dialogContentRef = useRef(null)
 	const queryClient = useQueryClient()
 
-	// Fetch user's cards to show in the dropdown
 	const { data: cards, isLoading: isLoadingCards } = useQuery({
 		queryKey: ['cards'],
 		queryFn: fetchCards,
@@ -35,7 +34,7 @@ const CreditPay = createOverlay(props => {
 				`**** **** **** ${card.card_number.slice(-4)} - Balance: ${
 					card.balance
 				}`,
-			itemToValue: card => card.id.toString(), // Ensure value is a string
+			itemToValue: card => card.id.toString(),
 		})
 	}, [cards])
 

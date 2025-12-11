@@ -11,6 +11,11 @@ const DeleteCard = ({ id }) => {
 		mutationFn: deleteCard,
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ['cards'] })
+			toaster.create({
+				title: 'Delete Success',
+				description: "Card deleted successfully.",
+				type: 'success',
+			})
 		},
 		onError: error => {
 			toaster.create({
