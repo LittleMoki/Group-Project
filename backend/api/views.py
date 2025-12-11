@@ -44,6 +44,28 @@ class UserListView(generics.ListAPIView):
     permission_classes = [IsAdminRole] # Only admins can see the full user list
 
 
+class LoginView(generics.GenericAPIView):
+    """
+    Custom view for user login to obtain a JWT token.
+    """
+    permission_classes = [permissions.AllowAny]
+    serializer_class = LoginSerializer
+
+    def post(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = serializer.validated_data['user']
+        
+        # 1. Создаем токен для аутентифицированного пользователя
+        refresh = RefreshToken.for_user(user)
+        
+        # 2. Добавляем кастомные данные в токен
+        refresh.access_token["role"] = user.role
+        
+        # 3. Возвращаем access_token в виде строки
+        return Response({'token': str(refresh.access_token)}, status=status.HTTP_200_OK)
+
+
 class UserRegistrationView(generics.CreateAPIView):
     """View to create/register a new user."""
     queryset = User.objects.all()
@@ -56,6 +78,10 @@ class UserRegistrationView(generics.CreateAPIView):
         user = serializer.save()
         
         refresh = RefreshToken.for_user(user)
+        
+        # Add custom claims to the token, just like in LoginView
+        refresh.access_token["username"] = user.username
+        refresh.access_token["role"] = user.role
         
         headers = self.get_success_headers(serializer.data)
         return Response({'token': str(refresh.access_token)}, status=status.HTTP_201_CREATED, headers=headers)
@@ -472,23 +498,6 @@ class WithdrawView(generics.CreateAPIView):
             status=status.HTTP_200_OK
         )
 
-
-class LoginView(generics.GenericAPIView):
-    """
-    Custom view for user login to obtain a JWT token.
-    """
-    permission_classes = [permissions.AllowAny]
-    serializer_class = LoginSerializer
-
-    def post(self, request, *args, **kwargs):
-        serializer = self.get_serializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        user = serializer.validated_data['user']
-        
-        # Manually create JWT tokens
-        refresh = RefreshToken.for_user(user)
-        
-        return Response({'token': str(refresh.access_token)})
 
 class CardListCreateView(generics.ListCreateAPIView):
     permission_classes = [permissions.IsAuthenticated]

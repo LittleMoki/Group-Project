@@ -21,10 +21,10 @@ const Credits = () => {
 	const [currentPage, setCurrentPage] = useState(1)
 	const pageSize = 5
 
-	const { data, isLoading, isError, error } = useQuery({
-		queryKey: ['credits'],
-		queryFn: fetchCredits,
-	})
+		const { data, isLoading, isError, error } = useQuery({
+			queryKey: ['credits'],
+			queryFn: fetchCredits,
+		})
 
 	if (isLoading) {
 		return <Loading />
