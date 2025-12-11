@@ -60,8 +60,8 @@ class UserProfileView(generics.RetrieveAPIView):
     def get(self, request, *args, **kwargs):
         user = self.request.user
         # Принудительно ограничиваем рейтинг максимальным значением 20
-        if user.rating > 20:
-            user.rating = 20
+        if user.rating > 100:
+            user.rating = 100
             # Сохраняем изменение в базе данных, если оно было необходимо
             user.save(update_fields=['rating'])
             

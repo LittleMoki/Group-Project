@@ -11,7 +11,7 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import Loading from './../ui/Loading'
 import Error from './../ui/Error'
-import { fetchProfile } from './../services/profile';
+import { fetchProfile } from './../services/profile'
 // TODO: Добавить возможность редактирования профиля
 // TODO Придумать еще по лучше чтобы при изминение данных оно обновляла их
 export const Profile = () => {
@@ -53,12 +53,12 @@ export const Profile = () => {
 				<Stat.Root>
 					<Stat.Label>User Rating</Stat.Label>
 					<Stat.ValueText gap={3}>
-						{Math.min(Number(data.rating), 20).toFixed(0)}
+						{Math.min(Number(data.rating), 100).toFixed(0)}
 						<RatingGroup.Root
 							size='md'
 							readOnly
 							count={5}
-							defaultValue={(Math.min(data.rating, 20) / 20) * 5}
+							defaultValue={(Math.min(data.rating, 100) / 100) * 5}
 						>
 							<RatingGroup.Control>
 								{Array.from({ length: 5 }).map((_, index) => (
