@@ -1,15 +1,12 @@
 import ReactDOM from 'react-dom/client'
-import { BrowserRouter } from 'react-router'
 import App from './App'
 import './index.css'
-import { Provider } from './components/ui/provider';
+import { AppProvider } from './AppProvider'
 
 const root = document.getElementById('root')
 
 ReactDOM.createRoot(root).render(
-	<BrowserRouter>
-		<Provider>
-      <App />
-    </Provider>
-	</BrowserRouter>
+	<AppProvider>
+		<App />
+	</AppProvider>
 )

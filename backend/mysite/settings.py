@@ -72,6 +72,13 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "mysite.wsgi.application"
 
+CORS_ALLOWED_ORIGINS = [
+    'http://localhost:5173',
+]
+
+CSRF_TRUSTED_ORIGINS = [
+    'http://localhost:5173',
+]
 
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
@@ -136,15 +143,16 @@ AUTH_USER_MODEL = "api.User"
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
         'rest_framework_simplejwt.authentication.JWTAuthentication',
-        'rest_framework.authentication.SessionAuthentication', # For browsable API without auth shoxa))
-
+		'rest_framework.authentication.SessionAuthentication'
+        # SessionAuthentication is removed to disable CSRF checks for the API,
+        # as JWT authentication is not vulnerable to CSRF attacks.
     ],
 }
 
 
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(days=1),
-    "REFRESH_TOKEN_LIFETIME": timedelta(days=1), # Устанавливаем и для refresh, хотя мы его не будем использовать
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=1), 
 }
 
 # Custom application settings

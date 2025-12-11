@@ -1,7 +1,6 @@
 import {
 	Box,
 	ButtonGroup,
-	Flex,
 	Heading,
 	IconButton,
 	Pagination,
@@ -11,18 +10,17 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { LuChevronLeft, LuChevronRight } from 'react-icons/lu'
-import { fetchCards } from '../services/cards'
+import { fetchTransactions } from '../services/transactions'
 import Error from '../ui/Error'
 import Loading from '../ui/Loading'
-import CreateCardButton from './../ui/CreateCardButton';
 
-const Cards = () => {
+const Transactions = () => {
 	const [currentPage, setCurrentPage] = useState(1)
 	const pageSize = 5
 
 	const { data, isLoading, isError, error } = useQuery({
-		queryKey: ['credits'],
-		queryFn: fetchCards,
+		queryKey: ['transactions'],
+		queryFn: fetchTransactions,
 	})
 
 	if (isLoading) {
@@ -39,26 +37,29 @@ const Cards = () => {
 
 	return (
 		<Stack>
-			<Flex justifyContent='space-between' alignItems='center' px={3}>
-				<Heading mt={6}>Cards</Heading>
-				<CreateCardButton />
-			</Flex>
+			<Heading mt={6}>Transactions</Heading>
 			<Table.Root striped>
 				<Table.Header>
 					<Table.Row>
-						<Table.ColumnHeader textAlign='center'>Balance</Table.ColumnHeader>
+						<Table.ColumnHeader textAlign='center'>Type</Table.ColumnHeader>
+						<Table.ColumnHeader textAlign='center'>Amount</Table.ColumnHeader>
 						<Table.ColumnHeader textAlign='center'>Status</Table.ColumnHeader>
-						<Table.ColumnHeader textAlign='center'>
-							Card Number
-						</Table.ColumnHeader>
+						<Table.ColumnHeader textAlign='center'>Comment</Table.ColumnHeader>
+						<Table.ColumnHeader textAlign='center'>Time</Table.ColumnHeader>
 					</Table.Row>
 				</Table.Header>
-				<Table.Body h='305px'>
-					{paginatedData.map(card => (
-						<Table.Row key={card.id}>
-							<Table.Cell textAlign='center'>{card.balance}</Table.Cell>
-							<Table.Cell textAlign='center'>{card.status}</Table.Cell>
-							<Table.Cell textAlign='center'>{card.card_number}</Table.Cell>
+				<Table.Body h='225px'>
+					{paginatedData.map(transactions => (
+						<Table.Row key={transactions.id}>
+							<Table.Cell textAlign='center'>{transactions.type}</Table.Cell>
+							<Table.Cell textAlign='center'>{transactions.amount}</Table.Cell>
+							<Table.Cell textAlign='center'>{transactions.status}</Table.Cell>
+							<Table.Cell textAlign='center'>
+								{transactions.comments}
+							</Table.Cell>
+							<Table.Cell textAlign='center'>
+								{new Date(transactions.timestamp).toLocaleString()}
+							</Table.Cell>
 						</Table.Row>
 					))}
 				</Table.Body>
@@ -98,4 +99,4 @@ const Cards = () => {
 	)
 }
 
-export default Cards
+export default Transactions

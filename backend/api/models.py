@@ -1,5 +1,6 @@
 from django.db import models
 from django.contrib.auth.models import AbstractUser
+from django.core.validators import RegexValidator
 
 
 class User(AbstractUser):
@@ -12,9 +13,6 @@ class User(AbstractUser):
         ADMIN = "ADMIN", "Admin"
         USER = "USER", "User"
 
-    # We use DecimalField for currency to avoid floating-point rounding errors.
-    balance = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
-    
     # The 'role' field with predefined choices.
     role = models.CharField(max_length=50, choices=Role.choices, default=Role.USER)
 
@@ -27,6 +25,11 @@ class User(AbstractUser):
     # User rating (the higher, the better)
     rating = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
 
+    @property
+    def balance(self):
+        """Calculates total balance from all user's cards."""
+        return self.cards.aggregate(total=models.Sum('balance'))['total'] or 0.00
+
     def __str__(self):
         return self.username
 
@@ -37,7 +40,13 @@ class Card(models.Model):
         BLOCKED = "BLOCKED", "Blocked"
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="cards")
-    card_number = models.CharField(max_length=16, unique=True)
+    card_number = models.CharField(
+        max_length=16,
+        unique=True,
+        validators=[
+            RegexValidator(regex=r'^\d{16}$', message='Card number must be 16 digits.')
+        ]
+    )
     balance = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.ACTIVE)
     created_at = models.DateTimeField(auto_now_add=True)

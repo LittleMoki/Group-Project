@@ -1,8 +1,8 @@
 import { Card, Tabs } from '@chakra-ui/react'
-import Login from '../module/Login'
-import Registration from '../module/Registration'
+import Login from '../components/Login'
+import Registration from '../components/Registration'
 
-export const Auth = () => {
+const Auth = () => {
 	return (
 		<Card.Root
 			maxW='400px'
@@ -29,3 +29,5 @@ export const Auth = () => {
 		</Card.Root>
 	)
 }
+
+export default Auth

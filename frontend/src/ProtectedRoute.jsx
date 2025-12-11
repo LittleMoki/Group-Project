@@ -10,6 +10,7 @@ const ProtectedRoute = ({ children }) => {
 		return <Navigate to='/' replace />
 	}
 
+
 	// Если токен есть, отображаем дочерний компонент (например, Dashboard)
 	return children
 }
