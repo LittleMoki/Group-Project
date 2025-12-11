@@ -29,7 +29,6 @@ export const AppRoutes = () => {
 				<Route path='transactions' element={<Transactions />} />
 				<Route path='credits' element={<Credits />} />
 				<Route path='cards' element={<Cards />} />
-				<Route path='settings' element={'Settings'} />
 			</Route>
 		</Routes>
 	)

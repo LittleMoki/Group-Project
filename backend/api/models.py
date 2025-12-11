@@ -68,6 +68,7 @@ class Credit(models.Model):
         PAID = "PAID", "Paid"
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='credits')
+    card = models.ForeignKey(Card, on_delete=models.SET_NULL, null=True, blank=True, related_name='credits_on_this_card')
     amount = models.DecimalField(max_digits=10, decimal_places=2)
     months = models.IntegerField(default=0)
     interest_rate = models.DecimalField(max_digits=5, decimal_places=2, default=0.00)

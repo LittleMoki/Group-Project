@@ -53,6 +53,7 @@ const Credits = () => {
 			<Table.Root striped>
 				<Table.Header>
 					<Table.Row>
+						<Table.ColumnHeader textAlign='center'>User Name</Table.ColumnHeader>
 						<Table.ColumnHeader textAlign='center'>Amount</Table.ColumnHeader>
 						<Table.ColumnHeader textAlign='center'>Month</Table.ColumnHeader>
 						<Table.ColumnHeader textAlign='center'>Status</Table.ColumnHeader>
@@ -72,6 +73,7 @@ const Credits = () => {
 				<Table.Body h='305px'>
 					{paginatedData.map(credit => (
 						<Table.Row key={credit.id}>
+							<Table.Cell textAlign='center'>{credit.user}</Table.Cell>
 							<Table.Cell textAlign='center'>{credit.amount}</Table.Cell>
 							<Table.Cell textAlign='center'>{credit.months}</Table.Cell>
 							<Table.Cell textAlign='center'>{credit.status}</Table.Cell>
