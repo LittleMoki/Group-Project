@@ -1,20 +1,18 @@
 import {
-	Alert,
 	Box,
 	FormatNumber,
 	Heading,
 	RatingGroup,
 	SimpleGrid,
-	Spinner,
 	Stat,
 } from '@chakra-ui/react'
 import { useQuery } from '@tanstack/react-query'
-import Loading from './../ui/Loading'
-import Error from './../ui/Error'
-import { fetchProfile } from './../services/profile'
+import { fetchProfile } from '../services/profile'
+import Error from '../ui/Error'
+import Loading from '../ui/Loading'
 // TODO: Добавить возможность редактирования профиля
 // TODO Придумать еще по лучше чтобы при изминение данных оно обновляла их
-export const Profile = () => {
+const Profile = () => {
 	const { data, isLoading, isError, error } = useQuery({
 		queryKey: ['profile'],
 		queryFn: fetchProfile,
@@ -80,3 +78,5 @@ export const Profile = () => {
 		</Box>
 	)
 }
+
+export default Profile

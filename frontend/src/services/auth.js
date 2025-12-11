@@ -9,7 +9,7 @@ export const loginUser = async userData => {
 
 	if (!response.ok) {
 		const errorData = await response.json()
-		throw new Error(errorData.message || 'Login failed')
+		throw new Error(errorData.error || 'Login failed')
 	}
 
 	return response.json()
@@ -26,7 +26,7 @@ export const registerUser = async userData => {
 
 	if (!response.ok) {
 		const errorData = await response.json()
-		throw new Error(errorData.message || 'Registration failed')
+		throw new Error(errorData.error || 'Registration failed')
 	}
 
 	return response.json()

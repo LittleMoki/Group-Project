@@ -27,7 +27,7 @@ const applyForCredit = async creditData => {
 
 	if (!response.ok) {
 		const errorData = await response.json()
-		throw new Error(errorData.detail || 'Failed to apply for credit')
+		throw new Error(errorData.error || 'Failed to apply for credit')
 	}
 
 	return response.json()

@@ -18,3 +18,42 @@ export const fetchCredits = async () => {
 
 	return response.json()
 }
+
+
+export const payForCredit = async ({ id, amount, paymentType, card_id }) => {
+	const token = Cookies.get('accessToken')
+	if (!token) {
+		throw new Error('Not authenticated')
+	}
+
+	let url = `/api/credits/${id}/pay/`
+	const options = {
+		method: 'POST',
+		headers: {
+			'Content-Type': 'application/json',
+			Authorization: `Bearer ${token}`,
+		},
+	}
+
+	if (paymentType === 'full') {
+		url = `/api/credits/${id}/repay-full/`
+		options.body = JSON.stringify({ card_id })
+	} else {
+		options.body = JSON.stringify({ amount, card_id })
+	}
+
+	const response = await fetch(url, options)
+
+	if (!response.ok) {
+		const errorData = await response.json()
+		const errorMessage =
+			errorData.error || errorData.message || 'Failed to pay for credit'
+		// Для ошибок валидации бэкенд может возвращать объект с полями
+		if (typeof errorData === 'object' && errorData.amount) {
+			throw new Error(errorData.amount[0])
+		}
+		throw new Error(errorMessage)
+	}
+
+	return response.json()
+}

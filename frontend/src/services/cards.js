@@ -13,15 +13,13 @@ export const fetchCards = async () => {
 	})
 
 	if (!response.ok) {
-		throw new Error('Failed to fetch profile data')
+		throw new Error('Failed to fetch cards data')
 	}
 
 	return response.json()
 }
 
-
-
-export const applyForCard = async cardData => {
+export const applyForCard = async () => {
 	const token = Cookies.get('accessToken')
 	if (!token) {
 		throw new Error('Not authenticated')
@@ -33,12 +31,33 @@ export const applyForCard = async cardData => {
 			'Content-Type': 'application/json',
 			Authorization: `Bearer ${token}`,
 		},
-		body: JSON.stringify(cardData),
 	})
 
 	if (!response.ok) {
 		const errorData = await response.json()
-		throw new Error(errorData.detail || 'Failed to apply for card')
+		throw new Error(errorData.error || 'Failed to apply for card')
+	}
+
+	return response.json()
+}
+
+export const deleteCard = async ({ id }) => {
+	const token = Cookies.get('accessToken')
+	if (!token) {
+		throw new Error('Not authenticated')
+	}
+
+	const response = await fetch(`/api/cards/${id}/`, {
+		method: 'DELETE',
+		headers: {
+			'Content-Type': 'application/json',
+			Authorization: `Bearer ${token}`,
+		},
+	})
+
+	if (!response.ok) {
+		const errorData = await response.json()
+		throw new Error(errorData.error || 'Failed to delete for card')
 	}
 
 	return response.json()

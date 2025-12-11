@@ -11,11 +11,11 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { LuChevronLeft, LuChevronRight } from 'react-icons/lu'
+import { fetchCredits } from '../services/credits'
 import CreditPayButton from '../ui/CreditPayButton'
 import Error from '../ui/Error'
 import GetCreditButton from '../ui/GetCreditButton'
 import Loading from '../ui/Loading'
-import { fetchCredits } from './../services/credits'
 
 const Credits = () => {
 	const [currentPage, setCurrentPage] = useState(1)
@@ -40,8 +40,14 @@ const Credits = () => {
 
 	return (
 		<Stack>
-			<Flex justifyContent='space-between' alignItems='center' px={3}>
-				<Heading mt={6}>Credits</Heading>
+			<Flex
+				display='flex'
+				justifyContent='space-between'
+				alignItems='center'
+				px={3}
+				py={6}
+			>
+				<Heading>Credits</Heading>
 				<GetCreditButton />
 			</Flex>
 			<Table.Root striped>

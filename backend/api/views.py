@@ -14,7 +14,8 @@ from .serializers import (
     WithdrawSerializer,
     LoginSerializer,
     CardSerializer,
-    CardTransferSerializer
+    CardTransferSerializer,
+    CreditFullRepaymentSerializer
 
 )
 from .permissions import IsAdminRole
@@ -25,6 +26,16 @@ from django.utils import timezone
 from dateutil.relativedelta import relativedelta
 from .tasks import check_and_lock_user_for_debt
 from rest_framework_simplejwt.tokens import RefreshToken
+import random
+
+
+def generate_unique_card_number():
+    """Generates a unique 16-digit card number."""
+    while True:
+        card_number = "".join([str(random.randint(0, 9)) for _ in range(16)])
+        if not Card.objects.filter(card_number=card_number).exists():
+            return card_number
+
 
 class UserListView(generics.ListAPIView):
     """View to list all users."""
@@ -99,11 +110,16 @@ class AdminCreditManageView(generics.UpdateAPIView):
 
             # --- Logic for approving and disbursing funds ---
             with db_transaction.atomic():
-                user = User.objects.select_for_update().get(pk=credit.user.pk)
+                user = credit.user
+                # Find a card to deposit the credit amount.
+                # A more robust solution would be to let the user choose a card upon application.
+                card_to_deposit = user.cards.filter(status=Card.Status.ACTIVE).first()
+                if not card_to_deposit:
+                    return Response({"error": "User has no active card to receive credit funds."}, status=status.HTTP_400_BAD_REQUEST)
                 
-                # Update user's balance
-                user.balance += credit.amount
-                user.save(update_fields=['balance'])
+                # Update card's balance
+                card_to_deposit.balance += credit.amount
+                card_to_deposit.save(update_fields=['balance'])
 
                 # Update credit details
                 credit.status = Credit.Status.ACTIVE
@@ -138,6 +154,7 @@ class AdminCreditManageView(generics.UpdateAPIView):
                     user=user,
                     type=Transaction.Type.DEPOSIT, # Or a new 'CREDIT_DISBURSEMENT' type
                     amount=credit.amount,
+                    to_card=card_to_deposit,
                     status=Transaction.Status.SUCCESSFUL,
                     comments=f"Credit #{credit.id} approved and disbursed."
                 )
@@ -217,39 +234,58 @@ class CreditPaymentView(generics.GenericAPIView):
         serializer.is_valid(raise_exception=True)
         
         payment_amount = serializer.validated_data['amount']
+        card_id = serializer.validated_data['card_id']
         user = request.user
         credit_pk = self.kwargs.get('pk')
 
         with db_transaction.atomic():
             try:
                 # Lock both user and credit to prevent race conditions
-                user = User.objects.select_for_update().get(pk=user.pk)
-                credit = Credit.objects.select_for_update().get(pk=credit_pk, user=user)
+                credit = Credit.objects.select_for_update().get(pk=credit_pk)
+                card = Card.objects.select_for_update().get(pk=card_id, user=user)
             except Credit.DoesNotExist:
-                return Response({"error": "Credit not found or you do not have permission to access it."}, status=status.HTTP_404_NOT_FOUND)
+                return Response({"error": f"Credit with ID {credit_pk} not found."}, status=status.HTTP_404_NOT_FOUND)
+            except Card.DoesNotExist:
+                return Response({"error": "Card not found or does not belong to you."}, status=status.HTTP_404_NOT_FOUND)
 
+            
             if credit.status not in [Credit.Status.ACTIVE, Credit.Status.OVERDUE]:
                 return Response({"error": f"You can only make payments on ACTIVE or OVERDUE credits. This credit is {credit.status}."}, status=status.HTTP_400_BAD_REQUEST)
             
-            if payment_amount > user.balance:
-                return Response({"error": "Insufficient balance to make this payment."}, status=status.HTTP_400_BAD_REQUEST)
+            if card.status != Card.Status.ACTIVE:
+                return Response({"error": "Payment card is not active."}, status=status.HTTP_400_BAD_REQUEST)
+
+            if payment_amount > card.balance:
+                return Response({"error": "Insufficient balance on the selected card to make this payment."}, status=status.HTTP_400_BAD_REQUEST)
 
             # Ensure payment does not exceed the debt
             actual_payment = min(payment_amount, credit.current_debt)
 
             # Update balances
-            user.balance -= actual_payment
+            card.balance -= actual_payment
+            card.save(update_fields=['balance'])
             credit.current_debt -= actual_payment
 
             # If debt is paid off, update status
             if credit.current_debt <= 0:
                 credit.status = Credit.Status.PAID
                 credit.current_debt = 0 # Ensure it's not negative
+                # Add 10 points for full repayment
+                user.rating += 10
+            else:
+                # Add 2 points for a partial payment
+                user.rating += 2
 
-            user.save(update_fields=['balance'])
+            user.save(update_fields=['rating'])
             credit.save(update_fields=['current_debt', 'status'])
 
-            Transaction.objects.create(user=user, type=Transaction.Type.PAYMENT, amount=actual_payment, comments=f"Payment for Credit #{credit.id}")
+            Transaction.objects.create(
+                user=user,
+                type=Transaction.Type.PAYMENT,
+                amount=actual_payment,
+                from_card=card,
+                comments=f"Payment for Credit #{credit.id} from card {card.card_number}"
+            )
 
             # Check if the user can be unlocked after payment
             check_and_lock_user_for_debt(user)
@@ -262,20 +298,29 @@ class CreditFullRepaymentView(generics.GenericAPIView):
     """
     View for a user to fully repay an active credit.
     """
+    serializer_class = CreditFullRepaymentSerializer
     permission_classes = [permissions.IsAuthenticated]
-    serializer_class = CreditSerializer # For output
 
-    def post(self, request, *args, **kwargs):
+    def post(self, request, *args, **kwargs): # Expects card_id in request body
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
         user = request.user
         credit_pk = self.kwargs.get('pk')
+        card_id = serializer.validated_data['card_id']
 
         with db_transaction.atomic():
             try:
                 # Lock both user and credit to prevent race conditions
-                user = User.objects.select_for_update().get(pk=user.pk)
-                credit = Credit.objects.select_for_update().get(pk=credit_pk, user=user)
+                credit = Credit.objects.select_for_update().get(pk=credit_pk)
+                card = Card.objects.select_for_update().get(pk=card_id, user=user)
             except Credit.DoesNotExist:
-                return Response({"error": "Credit not found or you do not have permission to access it."}, status=status.HTTP_404_NOT_FOUND)
+                return Response({"error": f"Credit with ID {credit_pk} not found."}, status=status.HTTP_404_NOT_FOUND)
+            except Card.DoesNotExist:
+                return Response({"error": "Card not found or does not belong to you."}, status=status.HTTP_404_NOT_FOUND)
+            
+            if card.user != user:
+                return Response({"error": "The selected card does not belong to you."}, status=status.HTTP_403_FORBIDDEN)
 
             if credit.status != Credit.Status.ACTIVE:
                 return Response({"error": f"You can only repay ACTIVE credits. This credit is {credit.status}."}, status=status.HTTP_400_BAD_REQUEST)
@@ -284,24 +329,29 @@ class CreditFullRepaymentView(generics.GenericAPIView):
             if repayment_amount <= 0:
                 return Response({"error": "This credit has no outstanding debt."}, status=status.HTTP_400_BAD_REQUEST)
 
-            if user.balance < repayment_amount:
-                return Response({"error": f"Insufficient balance. Required: {repayment_amount}, Available: {user.balance}"}, status=status.HTTP_400_BAD_REQUEST)
+            if card.balance < repayment_amount:
+                return Response({"error": f"Insufficient balance on card. Required: {repayment_amount}, Available: {card.balance}"}, status=status.HTTP_400_BAD_REQUEST)
 
             # Update balances and status
-            user.balance -= repayment_amount
+            card.balance -= repayment_amount
             credit.current_debt = 0
             credit.status = Credit.Status.PAID
 
-            user.save(update_fields=['balance'])
+            # Add 10 points for full repayment
+            user.rating += 10
+            user.save(update_fields=['rating'])
+            card.save(update_fields=['balance'])
             credit.save(update_fields=['current_debt', 'status'])
-
-            Transaction.objects.create(user=user, type=Transaction.Type.PAYMENT, amount=repayment_amount, comments=f"Full repayment for Credit #{credit.id}")
+            Transaction.objects.create(
+                user=user, type=Transaction.Type.PAYMENT, amount=repayment_amount,
+                from_card=card, comments=f"Full repayment for Credit #{credit.id} from card {card.card_number}"
+            )
 
             # Check if the user can be unlocked after full repayment
             check_and_lock_user_for_debt(user)
 
-        response_serializer = self.get_serializer(credit)
-        return Response(response_serializer.data, status=status.HTTP_200_OK)
+        output_serializer = CreditSerializer(credit)
+        return Response(output_serializer.data, status=status.HTTP_200_OK)
 
 
 class TransactionHistoryView(generics.ListAPIView):
@@ -328,13 +378,20 @@ class DepositView(generics.CreateAPIView):
         
         user = self.request.user
         amount = serializer.validated_data['amount']
+        card_id = serializer.validated_data['card_id']
 
         # Use a database transaction to ensure atomicity
         with db_transaction.atomic():
-            # Select for update to lock the row and prevent race conditions
-            user = User.objects.select_for_update().get(pk=user.pk)
-            user.balance += amount
-            user.save(update_fields=['balance'])
+            try:
+                card = Card.objects.select_for_update().get(pk=card_id, user=user)
+            except Card.DoesNotExist:
+                return Response({"error": "Card not found or does not belong to you."}, status=status.HTTP_404_NOT_FOUND)
+
+            if card.status != Card.Status.ACTIVE:
+                return Response({"error": "Cannot deposit to a non-active card."}, status=status.HTTP_400_BAD_REQUEST)
+
+            card.balance += amount
+            card.save(update_fields=['balance'])
 
             Transaction.objects.create(
                 user=user,
@@ -346,7 +403,7 @@ class DepositView(generics.CreateAPIView):
         
         return Response(
             {
-                "username": f"{user}",
+                "card_number": f"{card.card_number}",
                 "balance": f"{user.balance}",
                 "amount":f"{amount}",
                 "status": f"{Transaction.Status.SUCCESSFUL}",
@@ -371,26 +428,27 @@ class WithdrawView(generics.CreateAPIView):
 
         user = self.request.user
         amount = serializer.validated_data['amount']
+        card_id = serializer.validated_data['card_id']
 
         # Use a database transaction to ensure atomicity
         with db_transaction.atomic():
-            # Lock the user row to prevent race conditions during the balance check and update
-            user = User.objects.select_for_update().get(pk=user.pk)
+            try:
+                card = Card.objects.select_for_update().get(pk=card_id, user=user)
+            except Card.DoesNotExist:
+                return Response({"error": "Card not found or does not belong to you."}, status=status.HTTP_404_NOT_FOUND)
 
             if user.is_locked:
                 return Response(
                     {"error": "Your account is locked. Withdrawals are disabled."},
                     status=status.HTTP_403_FORBIDDEN
                 )
-
-            if user.balance < amount:
+            if card.balance < amount:
                 return Response(
-                    {"error": "Insufficient balance."},
+                    {"error": "Insufficient balance on the selected card."},
                     status=status.HTTP_400_BAD_REQUEST
                 )
-
-            user.balance -= amount
-            user.save(update_fields=['balance'])
+            card.balance -= amount
+            card.save(update_fields=['balance'])
 
             Transaction.objects.create(
                 user=user,
@@ -402,7 +460,7 @@ class WithdrawView(generics.CreateAPIView):
             
         return Response(
             {
-                "username": f"{user}",
+                "card_number": f"{card.card_number}",
                 "balance": f"{user.balance}",
                 "amount":f"{amount}",
                 "status": f"{Transaction.Status.SUCCESSFUL}",
@@ -437,10 +495,27 @@ class CardListCreateView(generics.ListCreateAPIView):
         return Card.objects.filter(user=self.request.user)
 
     def perform_create(self, serializer):
-        # пока пусть номер карты приходит из фронта,
-        # если захочешь – сделаем генерацию номера на бэке
-        serializer.save(user=self.request.user)
+        card_number = generate_unique_card_number()
+        serializer.save(user=self.request.user, card_number=card_number)
 
+
+class CardDetailView(generics.RetrieveUpdateDestroyAPIView):
+    """
+    View for a user to retrieve, update, or delete a specific card.
+    """
+    permission_classes = [permissions.IsAuthenticated]
+    serializer_class = CardSerializer
+
+    def get_queryset(self):
+        """Users can only access their own cards."""
+        return Card.objects.filter(user=self.request.user)
+    def delete (self, request, *args, **kwargs):
+        card = self.get_object()
+        if card.balance > 0:
+            return Response({"error": "Cannot delete a card with a non-zero balance."}, status=status.HTTP_400_BAD_REQUEST)
+        super().delete(request, *args, **kwargs)
+        return Response({"message": "Card deleted successfully."}, status=status.HTTP_200_OK,  )
+    
 class CardTransferView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 

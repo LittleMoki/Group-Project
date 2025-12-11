@@ -1,11 +1,11 @@
 import { Button, Field, Flex, Input, Stack } from '@chakra-ui/react'
 
-import { Toaster, toaster } from '../components/ui/toaster'
 import { useMutation } from '@tanstack/react-query'
 import Cookies from 'js-cookie'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { loginUser } from './../services/auth';
+import { loginUser } from '../services/auth'
+import { Toaster, toaster } from './ui/toaster'
 
 const Login = () => {
 	const [userName, setUserName] = useState('')
@@ -20,7 +20,7 @@ const Login = () => {
 				secure: true,
 				sameSite: 'strict',
 			})
-
+			
 			navigate('/dashboard/profile')
 		},
 		onError: error => {

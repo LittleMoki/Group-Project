@@ -8,7 +8,7 @@ from django.db import transaction as db_transaction
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ['id', 'username', 'email','role', 'balance', 'is_locked', 'rating']
+        fields = ['id', 'username', 'email','role', 'balance', 'is_locked', 'rating'] # 'balance' will use the @property
 
 
 class UserRegistrationSerializer(serializers.ModelSerializer):
@@ -32,7 +32,7 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
 class AdminUserUpdateSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ['role', 'balance', 'is_locked', 'rating']
+        fields = ['role', 'is_locked', 'rating'] # Admin can't directly edit balance anymore
 
 class AdminCreditUpdateSerializer(serializers.ModelSerializer):
     """
@@ -69,7 +69,14 @@ class CreditPaymentSerializer(serializers.Serializer):
     Validates that the payment amount is a positive number.
     """
     amount = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal('0.01'))
+    card_id = serializers.IntegerField(write_only=True)
 
+class CreditFullRepaymentSerializer(serializers.Serializer):
+    """
+    Serializer for making a full repayment towards a credit.
+    Only requires the card_id.
+    """
+    card_id = serializers.IntegerField(write_only=True)
 
 class TransactionSerializer(serializers.ModelSerializer):
     from_card = serializers.CharField(source="from_card.card_number", read_only=True)
@@ -84,6 +91,7 @@ class DepositSerializer(serializers.Serializer):
     Serializer for deposit operations.
     """
     amount = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal('0.01'))
+    card_id = serializers.IntegerField(write_only=True)
 
     def validate_amount(self, value):
         if value <= 0:
@@ -96,6 +104,7 @@ class WithdrawSerializer(serializers.Serializer):
     Serializer for withdraw operations.
     """
     amount = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal('0.01'))
+    card_id = serializers.IntegerField(write_only=True)
 
     def validate_amount(self, value):
         if value <= 0:
@@ -153,31 +162,35 @@ class CardSerializer(serializers.ModelSerializer):
     class Meta:
         model = Card
         fields = ["id", "user", "card_number", "balance", "status", "created_at"]
-        read_only_fields = ["balance", "status", "created_at"]
+        read_only_fields = ["card_number", "balance", "status", "created_at"]
 
 class CardTransferSerializer(serializers.Serializer):
     """Serializer for transferring money between cards with 1% commission."""
-    from_card_id = serializers.IntegerField()
-    to_card_id = serializers.IntegerField()
+    from_card_number = serializers.CharField(max_length=16)
+    to_card_number = serializers.CharField(max_length=16)
     amount = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal("0.01"))
 
     def validate(self, attrs):
-        from_card_id = attrs["from_card_id"]
-        to_card_id = attrs["to_card_id"]
+        from_card_number = attrs["from_card_number"]
+        to_card_number = attrs["to_card_number"]
         amount = attrs["amount"]
 
-        if from_card_id == to_card_id:
+        if from_card_number == to_card_number:
             raise serializers.ValidationError("Cannot transfer to the same card.")
 
         try:
-            from_card = Card.objects.get(id=from_card_id)
+            from_card = Card.objects.get(card_number=from_card_number)
         except Card.DoesNotExist:
             raise serializers.ValidationError("Source card not found.")
 
         try:
-            to_card = Card.objects.get(id=to_card_id)
+            to_card = Card.objects.get(card_number=to_card_number)
         except Card.DoesNotExist:
             raise serializers.ValidationError("Destination card not found.")
+
+        # Security check: Ensure the source card belongs to the authenticated user.
+        if from_card.user != self.context['request'].user:
+            raise serializers.ValidationError("The source card does not belong to you.")
 
         if from_card.status != Card.Status.ACTIVE or to_card.status != Card.Status.ACTIVE:
             raise serializers.ValidationError("Both cards must be ACTIVE.")

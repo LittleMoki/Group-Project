@@ -3,57 +3,47 @@ import {
 	Dialog,
 	Input,
 	Portal,
+	Select,
+	Spinner,
 	Stack,
+	createListCollection,
 	createOverlay,
 } from '@chakra-ui/react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import Cookies from 'js-cookie'
-import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Toaster, toaster } from '../components/ui/toaster'
-
-const payForCredit = async ({ id, amount, paymentType }) => {
-	const token = Cookies.get('accessToken')
-	if (!token) {
-		throw new Error('Not authenticated')
-	}
-
-	let url = `/api/credits/${id}/pay/`
-	const options = {
-		method: 'POST',
-		headers: {
-			'Content-Type': 'application/json',
-			Authorization: `Bearer ${token}`,
-		},
-	}
-
-	if (paymentType === 'full') {
-		url = `/api/credits/${id}/repay-full/`
-	} else {
-		// Для обычного платежа добавляем тело запроса
-		options.body = JSON.stringify({ amount })
-	}
-
-	const response = await fetch(url, options)
-
-	if (!response.ok) {
-		const errorData = await response.json()
-		const errorMessage =
-			errorData.detail || errorData.message || 'Failed to pay for credit'
-		// Для ошибок валидации бэкенд может возвращать объект с полями
-		if (typeof errorData === 'object' && errorData.amount) {
-			throw new Error(errorData.amount[0])
-		}
-		throw new Error(errorMessage)
-	}
-
-	return response.json()
-}
+import { fetchCards } from '../services/cards'
+import { payForCredit } from '../services/credits'
 
 const CreditPay = createOverlay(props => {
 	const { title, id, ...rest } = props
 	const [amount, setAmount] = useState('')
+	const [selectedCard, setSelectedCard] = useState([]) // Use an array for the value
+	const dialogContentRef = useRef(null)
 	const queryClient = useQueryClient()
 
+	// Fetch user's cards to show in the dropdown
+	const { data: cards, isLoading: isLoadingCards } = useQuery({
+		queryKey: ['cards'],
+		queryFn: fetchCards,
+	})
+
+	const collection = useMemo(() => {
+		return createListCollection({
+			items: cards ?? [],
+			itemToString: card =>
+				`**** **** **** ${card.card_number.slice(-4)} - Balance: ${
+					card.balance
+				}`,
+			itemToValue: card => card.id.toString(), // Ensure value is a string
+		})
+	}, [cards])
+
+	useEffect(() => {
+		if (cards && cards.length > 0 && selectedCard.length === 0) {
+			setSelectedCard([cards[0].id.toString()])
+		}
+	}, [cards, selectedCard])
 	const mutation = useMutation({
 		mutationFn: payForCredit,
 		onSuccess: () => {
@@ -61,6 +51,7 @@ const CreditPay = createOverlay(props => {
 			queryClient.invalidateQueries({ queryKey: ['profile'] })
 			props.onOpenChange?.({ open: false })
 			setAmount('')
+			setSelectedCard([])
 		},
 		onError: error => {
 			toaster.create({
@@ -73,7 +64,7 @@ const CreditPay = createOverlay(props => {
 
 	const handleSubmit = (e, paymentType) => {
 		e.preventDefault()
-		mutation.mutate({ id, amount, paymentType })
+		mutation.mutate({ id, amount, paymentType, card_id: selectedCard[0] })
 	}
 
 	return (
@@ -81,8 +72,8 @@ const CreditPay = createOverlay(props => {
 			<Portal>
 				<Dialog.Backdrop />
 				<Dialog.Positioner>
-					<Toaster />
-					<Dialog.Content>
+					<Dialog.Content ref={dialogContentRef}>
+						<Toaster />
 						{title && (
 							<Dialog.Header>
 								<Dialog.Title>{title}</Dialog.Title>
@@ -91,7 +82,46 @@ const CreditPay = createOverlay(props => {
 						<Dialog.Body>
 							<Stack gap='4'>
 								<form onSubmit={e => handleSubmit(e, 'default')}>
-									<Stack gap='4'>
+									<Stack gap='4' spacing={4}>
+										<Select.Root
+											collection={collection}
+											size='md'
+											value={selectedCard}
+											onValueChange={details => setSelectedCard(details.value)}
+											required
+											disabled={isLoadingCards}
+										>
+											<Select.Label>Choose card</Select.Label>
+											<Select.Control>
+												<Select.Trigger>
+													<Select.ValueText placeholder='Select card for payment' />
+												</Select.Trigger>
+												<Select.IndicatorGroup>
+													{isLoadingCards && (
+														<Spinner
+															size='xs'
+															borderWidth='1.5px'
+															color='fg.muted'
+														/>
+													)}
+													<Select.Indicator />
+												</Select.IndicatorGroup>
+											</Select.Control>
+											<Portal container={dialogContentRef}>
+												<Select.Positioner>
+													<Select.Content>
+														{collection.items.map((card, index) => (
+															<Select.Item item={card} key={index}>
+																{`**** **** **** ${card.card_number.slice(
+																	-4
+																)} - Balance: ${card.balance}`}
+																<Select.ItemIndicator />
+															</Select.Item>
+														))}
+													</Select.Content>
+												</Select.Positioner>
+											</Portal>
+										</Select.Root>
 										<Input
 											value={amount}
 											onChange={e => setAmount(e.target.value)}
@@ -103,6 +133,7 @@ const CreditPay = createOverlay(props => {
 											Pay Amount
 										</Button>
 										<Button
+											variant='outline'
 											colorScheme='red'
 											onClick={e => handleSubmit(e, 'full')}
 											isLoading={mutation.isPending}

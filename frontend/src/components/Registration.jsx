@@ -1,10 +1,10 @@
-import { Toaster, toaster } from '../components/ui/toaster'
 import { Button, Field, Flex, Input, Stack } from '@chakra-ui/react'
 import { useMutation } from '@tanstack/react-query'
-import { useState } from 'react'
 import Cookies from 'js-cookie'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { registerUser } from '../services/auth'
+import { Toaster, toaster } from './ui/toaster'
 
 // Функция для отправки данных на бэкенд
 
