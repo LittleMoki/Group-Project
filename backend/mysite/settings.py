@@ -143,7 +143,7 @@ AUTH_USER_MODEL = "api.User"
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
         'rest_framework_simplejwt.authentication.JWTAuthentication',
-		'rest_framework.authentication.SessionAuthentication'
+		# 'rest_framework.authentication.SessionAuthentication'
         # SessionAuthentication is removed to disable CSRF checks for the API,
         # as JWT authentication is not vulnerable to CSRF attacks.
     ],

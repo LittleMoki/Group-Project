@@ -15,8 +15,9 @@ import { LuChevronLeft, LuChevronRight } from 'react-icons/lu'
 import { fetchCards } from '../services/cards'
 import Error from '../ui/Error'
 import Loading from '../ui/Loading'
-import CreateCardButton from './../ui/CreateCardButton'
-import DeleteCard from './../ui/DeleteCard'
+import CreateCardButton from '../ui/CreateCardButton'
+import DeleteCard from '../ui/DeleteCard'
+import CardTransferButton from '../ui/CardTransferButton'
 
 const Cards = () => {
 	const [currentPage, setCurrentPage] = useState(1)
@@ -49,7 +50,10 @@ const Cards = () => {
 				py={6}
 			>
 				<Heading>Cards</Heading>
-				<CreateCardButton />
+				<Flex gap={4}>
+					<CardTransferButton data={data} />
+					<CreateCardButton />
+				</Flex>
 			</Flex>
 			<Table.Root striped>
 				<Table.Header>

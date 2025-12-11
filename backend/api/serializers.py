@@ -53,14 +53,26 @@ class AdminCreditUpdateSerializer(serializers.ModelSerializer):
 class CreditSerializer(serializers.ModelSerializer):
     """Serializer for creating and viewing credit requests."""
     user = serializers.ReadOnlyField(source='user.username')
+    card_id = serializers.IntegerField(write_only=True, required=True)
     amount = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal('0.01'), required=True)
     months = serializers.IntegerField(min_value=1, required=True)
 
     class Meta:
         model = Credit
-        fields = ['id', 'user', 'amount', 'months', 'interest_rate', 'monthly_payment', 'current_debt', 'status', 'created_at']
+        fields = ['id', 'user', 'card_id', 'amount', 'months', 'interest_rate', 'monthly_payment', 'current_debt', 'status', 'created_at']
         # User only provides amount and months. The rest is calculated/set by the backend.
         read_only_fields = ['interest_rate', 'monthly_payment', 'current_debt', 'status']
+
+    def validate_card_id(self, value):
+        """Check that the card exists and belongs to the user."""
+        user = self.context['request'].user
+        try:
+            card = Card.objects.get(id=value, user=user)
+            if card.status != Card.Status.ACTIVE:
+                raise serializers.ValidationError("Cannot request a credit for a non-active card.")
+            return card  # Return the card object instead of the ID
+        except Card.DoesNotExist:
+            raise serializers.ValidationError("Card not found or does not belong to you.")
 
 
 class CreditPaymentSerializer(serializers.Serializer):

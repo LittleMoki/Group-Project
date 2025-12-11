@@ -2,6 +2,7 @@ import { deleteCard } from '../services/cards'
 import { Button } from '@chakra-ui/react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import React from 'react'
+import { Toaster, toaster } from '../components/ui/toaster'
 
 const DeleteCard = ({ id }) => {
 	const queryClient = useQueryClient()
@@ -12,7 +13,11 @@ const DeleteCard = ({ id }) => {
 			queryClient.invalidateQueries({ queryKey: ['cards'] })
 		},
 		onError: error => {
-			console.error('Error applying for cards:', error)
+			toaster.create({
+				title: 'Delete Failed',
+				description: error.message,
+				type: 'error',
+			})
 		},
 	})
 
@@ -22,6 +27,7 @@ const DeleteCard = ({ id }) => {
 	}
 	return (
 		<Button onClick={handleSubmit} isLoading={mutation.isPending}>
+			<Toaster />
 			Delete Card
 		</Button>
 	)

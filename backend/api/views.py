@@ -112,10 +112,11 @@ class AdminCreditManageView(generics.UpdateAPIView):
             with db_transaction.atomic():
                 user = credit.user
                 # Find a card to deposit the credit amount.
-                # A more robust solution would be to let the user choose a card upon application.
-                card_to_deposit = user.cards.filter(status=Card.Status.ACTIVE).first()
+                card_to_deposit = credit.card
                 if not card_to_deposit:
-                    return Response({"error": "User has no active card to receive credit funds."}, status=status.HTTP_400_BAD_REQUEST)
+                    return Response({"error": "The card associated with this credit no longer exists."}, status=status.HTTP_400_BAD_REQUEST)
+                if card_to_deposit.status != Card.Status.ACTIVE:
+                    return Response({"error": "The card associated with this credit is not active."}, status=status.HTTP_400_BAD_REQUEST)
                 
                 # Update card's balance
                 card_to_deposit.balance += credit.amount
@@ -203,8 +204,9 @@ class CreditListCreateView(generics.ListCreateAPIView):
 
     def perform_create(self, serializer):
         """Associate the credit request with the logged-in user."""
+        card = serializer.validated_data.pop('card_id')
         # Устанавливаем процентную ставку по умолчанию 20%
-        serializer.save(user=self.request.user, interest_rate=20.0)
+        serializer.save(user=self.request.user, card=card, interest_rate=20.0)
 
 class CreditDetailView(generics.RetrieveAPIView):
     """
@@ -219,6 +221,7 @@ class CreditDetailView(generics.RetrieveAPIView):
         user = self.request.user
         if user.role == User.Role.ADMIN:
             return Credit.objects.all()
+        
         return Credit.objects.filter(user=user)
 
 
@@ -516,11 +519,12 @@ class CardDetailView(generics.RetrieveUpdateDestroyAPIView):
         super().delete(request, *args, **kwargs)
         return Response({"message": "Card deleted successfully."}, status=status.HTTP_200_OK,  )
     
-class CardTransferView(APIView):
+class CardTransferView(generics.GenericAPIView):
     permission_classes = [permissions.IsAuthenticated]
+    serializer_class = CardTransferSerializer
 
     def post(self, request, *args, **kwargs):
-        serializer = CardTransferSerializer(data=request.data, context={"request": request})
+        serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         result = serializer.save()
         return Response(result, status=status.HTTP_200_OK)
