@@ -36,7 +36,6 @@ export const updateUserStatus = async ({ id, is_locked }) => {
 
 	if (!response.ok) {
 		const errorData = await response.json()
-		// DRF часто возвращает ошибки в поле 'detail'
 		throw new Error(errorData.detail || 'Failed to update user status')
 	}
 

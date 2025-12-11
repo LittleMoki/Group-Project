@@ -1,8 +1,7 @@
 import { Button } from '@chakra-ui/react'
 import CardTransfer from './CardTransfer'
-import CreditPay from './CreditPay'
 
-const CardTransferButton = ({data}) => {
+const CardTransferButton = ({ data }) => {
 	return (
 		<>
 			<Button

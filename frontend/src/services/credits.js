@@ -47,7 +47,6 @@ export const payForCredit = async ({ id, amount, paymentType, card_id }) => {
 		const errorData = await response.json()
 		const errorMessage =
 			errorData.error || errorData.message || 'Failed to pay for credit'
-		// Для ошибок валидации бэкенд может возвращать объект с полями
 		if (typeof errorData === 'object' && errorData.amount) {
 			throw new Error(errorData.amount[0])
 		}
@@ -86,7 +85,6 @@ export const updateCreditStatus = async ({ id, status }) => {
 		throw new Error('Not authenticated')
 	}
 
-	// Используем PATCH, так как мы обновляем только одно поле
 	const response = await fetch(`/api/admin/credits/${id}/`, {
 		method: 'PATCH',
 		headers: {

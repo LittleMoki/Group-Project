@@ -29,14 +29,11 @@ const Credits = () => {
 		queryFn: fetchCredits,
 	})
 
-	// Фильтруем данные: для админа показываем только PENDING, для пользователя - все.
-	// useMemo должен быть вызван до любых условных возвратов.
 	const filteredData = useMemo(() => {
 		if (!data) return []
 		if (user?.role === 'ADMIN') {
 			return data.filter(credit => credit.status === 'PENDING')
 		}
-		// For regular users, sort the data
 		return [...data].sort((a, b) => {
 			const statusOrder = {
 				ACTIVE: 1,

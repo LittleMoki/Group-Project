@@ -7,7 +7,6 @@ import { updateCreditStatus } from '../services/credits'
 const AdminCreditButton = ({ creditId, currentStatus }) => {
 	const queryClient = useQueryClient()
 
-	// Определяем возможные статусы для выбора
 	const statuses = [
 		{ label: 'Approve', value: 'APPROVED' },
 		{ label: 'Reject', value: 'REJECTED' },
@@ -16,7 +15,6 @@ const AdminCreditButton = ({ creditId, currentStatus }) => {
 	const mutation = useMutation({
 		mutationFn: updateCreditStatus,
 		onSuccess: () => {
-			// При успехе обновляем список кредитов
 			queryClient.invalidateQueries({ queryKey: ['credits'] })
 			toaster.create({
 				title: 'Success',

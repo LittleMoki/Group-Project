@@ -40,8 +40,6 @@ export const getUser = async () => {
 		throw new Error('Not authenticated')
 	}
 
-	// Используем правильный эндпоинт /api/profile/ для получения данных текущего пользователя.
-	// Он не требует ID в URL, так как определяет пользователя по токену.
 	const response = await fetch(`/api/profile/`, {
 		method: 'GET',
 		headers: {
@@ -53,7 +51,7 @@ export const getUser = async () => {
 	if (!response.ok) {
 		const errorData = await response.json()
 		throw new Error(errorData.error || 'User info failed')
-	} 
+	}
 
 	return response.json()
 }

@@ -5,17 +5,15 @@ import Loading from './ui/Loading'
 const ProtectedRoute = ({ children }) => {
 	const { isAuthenticated, isAdmin, isLoading } = useAuth()
 
-	// 1. Пока идет проверка, показываем загрузчик, чтобы избежать моргания.
 	if (isLoading) {
 		return <Loading />
 	}
 
-	// 2. Если пользователь не аутентифицирован, перенаправляем на страницу входа.
 	if (!isAuthenticated) {
 		return <Navigate to='/' />
 	}
 
-	return isAdmin ? <Navigate to='/admin/users' /> : children
+	return isAdmin ? <Navigate to='/admin' /> : children
 }
 
 export default ProtectedRoute

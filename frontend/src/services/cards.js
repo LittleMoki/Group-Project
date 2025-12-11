@@ -83,3 +83,29 @@ export const applyForCard = async () => {
 
 	return response.json()
 }
+
+export 
+const applyForTransfer = async creditData => {
+	const token = Cookies.get('accessToken')
+	if (!token) {
+		throw new Error('Not authenticated')
+	}
+
+	const response = await fetch('/api/cards/transfer/', {
+		method: 'POST',
+		headers: {
+			'Content-Type': 'application/json',
+			Authorization: `Bearer ${token}`,
+		},
+		body: JSON.stringify(creditData),
+	})
+
+	if (!response.ok) {
+		const errorData = await response.json()
+		throw new Error(
+			errorData.non_field_errors  || 'Failed to apply for credit'
+		)
+	}
+
+	return response.json()
+}

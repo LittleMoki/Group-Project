@@ -6,8 +6,6 @@ import { useNavigate } from 'react-router-dom'
 import { registerUser } from '../services/auth'
 import { Toaster, toaster } from './ui/toaster'
 
-// Функция для отправки данных на бэкенд
-
 const Registration = () => {
 	const [userName, setUserName] = useState('')
 	const [email, setEmail] = useState('')

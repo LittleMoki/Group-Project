@@ -12,31 +12,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import Cookies from 'js-cookie'
 import { useMemo, useRef, useState } from 'react'
 import { Toaster, toaster } from './../components/ui/toaster'
+import { applyForTransfer } from '../services/cards'
 
-const applyForTransfer = async creditData => {
-	const token = Cookies.get('accessToken')
-	if (!token) {
-		throw new Error('Not authenticated')
-	}
-
-	const response = await fetch('/api/cards/transfer/', {
-		method: 'POST',
-		headers: {
-			'Content-Type': 'application/json',
-			Authorization: `Bearer ${token}`,
-		},
-		body: JSON.stringify(creditData),
-	})
-
-	if (!response.ok) {
-		const errorData = await response.json()
-		throw new Error(
-			errorData.non_field_errors  || 'Failed to apply for credit'
-		)
-	}
-
-	return response.json()
-}
 
 const CardTransfer = createOverlay(props => {
 	const { title, data, ...rest } = props

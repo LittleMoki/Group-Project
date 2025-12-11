@@ -31,7 +31,6 @@ import random
 
 
 def generate_unique_card_number():
-    """Generates a unique 16-digit card number."""
     while True:
         card_number = "".join([str(random.randint(0, 9)) for _ in range(16)])
         if not Card.objects.filter(card_number=card_number).exists():
@@ -39,16 +38,12 @@ def generate_unique_card_number():
 
 
 class UserListView(generics.ListAPIView):
-    """View to list all users."""
     queryset = User.objects.all()
     serializer_class = UserSerializer
-    permission_classes = [IsAdminRole] # Only admins can see the full user list
+    permission_classes = [IsAdminRole]
 
 
 class LoginView(generics.GenericAPIView):
-    """
-    Custom view for user login to obtain a JWT token.
-    """
     permission_classes = [permissions.AllowAny]
     serializer_class = LoginSerializer
 
@@ -57,18 +52,14 @@ class LoginView(generics.GenericAPIView):
         serializer.is_valid(raise_exception=True)
         user = serializer.validated_data['user']
         
-        # 1. Создаем токен для аутентифицированного пользователя
         refresh = RefreshToken.for_user(user)
         
-        # 2. Добавляем кастомные данные в токен
         refresh.access_token["role"] = user.role
         
-        # 3. Возвращаем access_token в виде строки
         return Response({'token': str(refresh.access_token)}, status=status.HTTP_200_OK)
 
 
 class UserRegistrationView(generics.CreateAPIView):
-    """View to create/register a new user."""
     queryset = User.objects.all()
     serializer_class = UserRegistrationSerializer
     permission_classes = [permissions.AllowAny]
@@ -80,7 +71,6 @@ class UserRegistrationView(generics.CreateAPIView):
         
         refresh = RefreshToken.for_user(user)
         
-        # Add custom claims to the token, just like in LoginView
         refresh.access_token["username"] = user.username
         refresh.access_token["role"] = user.role
         
@@ -89,36 +79,25 @@ class UserRegistrationView(generics.CreateAPIView):
 
 
 class UserProfileView(generics.RetrieveAPIView):
-    """
-    View for an authenticated user to retrieve their own profile details.
-    """
     serializer_class = UserSerializer
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request, *args, **kwargs):
         user = self.request.user
-        # Принудительно ограничиваем рейтинг максимальным значением 20
         if user.rating > 100:
             user.rating = 100
-            # Сохраняем изменение в базе данных, если оно было необходимо
             user.save(update_fields=['rating'])
             
         serializer = self.get_serializer(user)
         return Response(serializer.data)
 
 class AdminUserDetailUpdateView(generics.RetrieveUpdateAPIView):
-    """View for an Admin to retrieve and update a user's details."""
     queryset = User.objects.all()
     serializer_class = AdminUserUpdateSerializer
     permission_classes = [IsAdminRole]
 
 
 class AdminCreditManageView(generics.UpdateAPIView):
-    """
-    View for an Admin to manage a credit:
-    - Approve/Reject a PENDING application.
-    - Update rates for an ACTIVE credit.
-    """
     queryset = Credit.objects.all()
     serializer_class = AdminCreditUpdateSerializer
     permission_classes = [IsAdminRole]
@@ -127,7 +106,6 @@ class AdminCreditManageView(generics.UpdateAPIView):
         credit = self.get_object()
         new_status = request.data.get('status') # For approval/rejection
 
-        # --- Logic for PENDING credits (Approve/Reject) ---
         if credit.status == Credit.Status.PENDING:
             if new_status not in [Credit.Status.APPROVED, Credit.Status.REJECTED]:
                 return Response({"error": "For a PENDING credit, status must be 'APPROVED' or 'REJECTED'."}, status=status.HTTP_400_BAD_REQUEST)
@@ -135,41 +113,28 @@ class AdminCreditManageView(generics.UpdateAPIView):
             if new_status == Credit.Status.REJECTED:
                 return self.reject_credit(credit)
 
-            # --- Logic for approving and disbursing funds ---
             with db_transaction.atomic():
                 user = credit.user
-                # Find a card to deposit the credit amount.
                 card_to_deposit = credit.card
                 if not card_to_deposit:
                     return Response({"error": "The card associated with this credit no longer exists."}, status=status.HTTP_400_BAD_REQUEST)
                 if card_to_deposit.status != Card.Status.ACTIVE:
                     return Response({"error": "The card associated with this credit is not active."}, status=status.HTTP_400_BAD_REQUEST)
                 
-                # Update card's balance
                 card_to_deposit.balance += credit.amount
                 card_to_deposit.save(update_fields=['balance'])
 
-                # Update credit details
                 credit.status = Credit.Status.ACTIVE
                 credit.current_debt = credit.amount
-                # Set the first payment date
                 credit.next_payment_date = (timezone.now().date() + relativedelta(months=1))
-                # Set the final due date for the credit
                 credit.due_date = timezone.now() + timedelta(days=credit.months * 30) # Approximation
 
-                # A simple monthly payment calculation (principal + interest) / months
-                # Note: This is a simplified formula. Real-world calculations are more complex (e.g., annuity).
-                # --- Improved Annuity Payment Calculation ---
-                # Convert annual percentage rate to a monthly decimal rate
                 monthly_rate = (credit.interest_rate / 100) / 12
                 n_months = credit.months
 
-                # Annuity payment formula: P * (r * (1+r)^n) / ((1+r)^n - 1)
                 annuity_factor = (monthly_rate * (1 + monthly_rate) ** n_months) / ((1 + monthly_rate) ** n_months - 1)
                 monthly_payment = credit.amount * annuity_factor
                 if credit.months <= 0:
-                    # This should ideally not happen if CreditSerializer validation is in place.
-                    # But as a defensive measure for existing data or bypassed validation.
                     return Response(
                         {"error": "Credit duration (months) must be a positive number to approve."},
                         status=status.HTTP_400_BAD_REQUEST
@@ -177,32 +142,25 @@ class AdminCreditManageView(generics.UpdateAPIView):
 
                 credit.monthly_payment = monthly_payment
 
-                # Create a transaction record for the disbursement
                 Transaction.objects.create(
                     user=user,
-                    type=Transaction.Type.DEPOSIT, # Or a new 'CREDIT_DISBURSEMENT' type
+                    type=Transaction.Type.DEPOSIT,
                     amount=credit.amount,
                     to_card=card_to_deposit,
                     status=Transaction.Status.SUCCESSFUL,
                     comments=f"Credit #{credit.id} approved and disbursed."
                 )
-                # Save all changes to the credit object at the end of the transaction block
                 credit.save(update_fields=['status', 'current_debt', 'monthly_payment', 'due_date', 'next_payment_date'])
             
-            # Use the full CreditSerializer to show the updated credit object
             response_serializer = CreditSerializer(credit)
             return Response(response_serializer.data, status=status.HTTP_200_OK)
 
-        # --- Logic for ACTIVE credits (Update rates) ---
         elif credit.status == Credit.Status.ACTIVE:
-            # For active credits, we only allow updating rates, not status.
             if 'status' in request.data:
                 return Response({"error": "Cannot change the status of an ACTIVE credit here."}, status=status.HTTP_400_BAD_REQUEST)
             
-            # Use the default update logic from the parent class, which will use our serializer
             return super().update(request, *args, **kwargs)
         
-        # For any other status (REJECTED, PAID, etc.), no changes are allowed.
         else:
             return Response(
                 {"error": f"No modifications are allowed for a credit with status '{credit.status}'."},
@@ -210,7 +168,6 @@ class AdminCreditManageView(generics.UpdateAPIView):
             )
 
     def reject_credit(self, credit):
-        """Helper method to handle rejection."""
         credit.status = Credit.Status.REJECTED
         credit.save(update_fields=['status'])
         response_serializer = CreditSerializer(credit)
@@ -218,37 +175,28 @@ class AdminCreditManageView(generics.UpdateAPIView):
 
 
 class CreditListCreateView(generics.ListCreateAPIView):
-    """View for users to request credits and for admins to see all credits."""
     serializer_class = CreditSerializer
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        """Admins see all credits, users see only their own."""
         user = self.request.user
         if user.role == User.Role.ADMIN:
             return Credit.objects.all()
         return Credit.objects.filter(user=user)
 
     def perform_create(self, serializer):
-        """Associate the credit request with the logged-in user."""
         if self.request.user.is_locked:
             from rest_framework.exceptions import PermissionDenied
             raise PermissionDenied("Your account is locked. You cannot apply for new credits.")
 
         card = serializer.validated_data.pop('card_id')
-        # Устанавливаем процентную ставку по умолчанию 20%
         serializer.save(user=self.request.user, card=card, interest_rate=20.0)
 
 class CreditDetailView(generics.RetrieveAPIView):
-    """
-    View for a user to see the details of a specific credit.
-    An admin can see any credit's details.
-    """
     serializer_class = CreditSerializer
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        """Admins see all credits, users see only their own."""
         user = self.request.user
         if user.role == User.Role.ADMIN:
             return Credit.objects.all()
@@ -257,9 +205,6 @@ class CreditDetailView(generics.RetrieveAPIView):
 
 
 class CreditPaymentView(generics.GenericAPIView):
-    """
-    View for a user to make a payment on an active credit.
-    """
     serializer_class = CreditPaymentSerializer
     permission_classes = [permissions.IsAuthenticated]
 
@@ -274,7 +219,6 @@ class CreditPaymentView(generics.GenericAPIView):
 
         with db_transaction.atomic():
             try:
-                # Lock both user and credit to prevent race conditions
                 credit = Credit.objects.select_for_update().get(pk=credit_pk)
                 card = Card.objects.select_for_update().get(pk=card_id, user=user)
             except Credit.DoesNotExist:
@@ -292,22 +236,17 @@ class CreditPaymentView(generics.GenericAPIView):
             if payment_amount > card.balance:
                 return Response({"error": "Insufficient balance on the selected card to make this payment."}, status=status.HTTP_400_BAD_REQUEST)
 
-            # Ensure payment does not exceed the debt
             actual_payment = min(payment_amount, credit.current_debt)
 
-            # Update balances
             card.balance -= actual_payment
             card.save(update_fields=['balance'])
             credit.current_debt -= actual_payment
 
-            # If debt is paid off, update status
             if credit.current_debt <= 0:
                 credit.status = Credit.Status.PAID
-                credit.current_debt = 0 # Ensure it's not negative
-                # Add 10 points for full repayment
+                credit.current_debt = 0
                 user.rating += 10
             else:
-                # Add 2 points for a partial payment
                 user.rating += 2
 
             user.save(update_fields=['rating'])
@@ -321,7 +260,6 @@ class CreditPaymentView(generics.GenericAPIView):
                 comments=f"Payment for Credit #{credit.id} from card {card.card_number}"
             )
 
-            # Check if the user can be unlocked after payment
             check_and_lock_user_for_debt(user)
 
         response_serializer = CreditSerializer(credit)
@@ -329,9 +267,6 @@ class CreditPaymentView(generics.GenericAPIView):
 
 
 class CreditFullRepaymentView(generics.GenericAPIView):
-    """
-    View for a user to fully repay an active credit.
-    """
     serializer_class = CreditFullRepaymentSerializer
     permission_classes = [permissions.IsAuthenticated]
 
@@ -345,7 +280,6 @@ class CreditFullRepaymentView(generics.GenericAPIView):
 
         with db_transaction.atomic():
             try:
-                # Lock both user and credit to prevent race conditions
                 credit = Credit.objects.select_for_update().get(pk=credit_pk)
                 card = Card.objects.select_for_update().get(pk=card_id, user=user)
             except Credit.DoesNotExist:
@@ -369,12 +303,10 @@ class CreditFullRepaymentView(generics.GenericAPIView):
             if card.balance < repayment_amount:
                 return Response({"error": f"Insufficient balance on card. Required: {repayment_amount}, Available: {card.balance}"}, status=status.HTTP_400_BAD_REQUEST)
 
-            # Update balances and status
             card.balance -= repayment_amount
             credit.current_debt = 0
             credit.status = Credit.Status.PAID
 
-            # Add 10 points for full repayment
             user.rating += 10
             user.save(update_fields=['rating'])
             card.save(update_fields=['balance'])
@@ -384,7 +316,6 @@ class CreditFullRepaymentView(generics.GenericAPIView):
                 from_card=card, comments=f"Full repayment for Credit #{credit.id} from card {card.card_number}"
             )
 
-            # Check if the user can be unlocked after full repayment
             check_and_lock_user_for_debt(user)
 
         output_serializer = CreditSerializer(credit)
@@ -392,19 +323,14 @@ class CreditFullRepaymentView(generics.GenericAPIView):
 
 
 class TransactionHistoryView(generics.ListAPIView):
-    """Read-only view for a user's transaction history."""
     serializer_class = TransactionSerializer
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        """Users can only see their own transaction history."""
         return Transaction.objects.filter(user=self.request.user).order_by('-timestamp')
 
 
 class DepositView(generics.CreateAPIView):
-    """
-    Allows an authenticated user to deposit funds into their balance.
-    """
     serializer_class = DepositSerializer
     permission_classes = [permissions.IsAuthenticated]
     throttle_scope = 'deposit'
@@ -417,7 +343,6 @@ class DepositView(generics.CreateAPIView):
         amount = serializer.validated_data['amount']
         card_id = serializer.validated_data['card_id']
 
-        # Use a database transaction to ensure atomicity
         with db_transaction.atomic():
             try:
                 card = Card.objects.select_for_update().get(pk=card_id, user=user)
@@ -452,9 +377,6 @@ class DepositView(generics.CreateAPIView):
 
 
 class WithdrawView(generics.CreateAPIView):
-    """
-    Allows an authenticated user to withdraw funds from their balance.
-    """
     serializer_class = WithdrawSerializer
     permission_classes = [permissions.IsAuthenticated]
     throttle_scope = 'withdraw'
@@ -467,7 +389,6 @@ class WithdrawView(generics.CreateAPIView):
         amount = serializer.validated_data['amount']
         card_id = serializer.validated_data['card_id']
 
-        # Use a database transaction to ensure atomicity
         with db_transaction.atomic():
             try:
                 card = Card.objects.select_for_update().get(pk=card_id, user=user)
@@ -532,14 +453,10 @@ class AdminCardManageView(generics.UpdateAPIView):
 
 
 class CardDetailView(generics.RetrieveUpdateDestroyAPIView):
-    """
-    View for a user to retrieve, update, or delete a specific card.
-    """
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = CardSerializer
 
     def get_queryset(self):
-        """Users can only access their own cards."""
         return Card.objects.filter(user=self.request.user)
     def delete (self, request, *args, **kwargs):
         card = self.get_object()

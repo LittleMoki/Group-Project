@@ -6,7 +6,7 @@ export const useAuth = () => {
 		queryKey: ['user'],
 		queryFn: () => getUser(),
 		staleTime: 5 * 60 * 1000,
-		retry: false, 
+		retry: false,
 		refetchOnWindowFocus: false,
 	})
 

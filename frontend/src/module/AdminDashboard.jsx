@@ -10,7 +10,6 @@ const AdminDashboard = () => {
 
 	const handleLogout = () => {
 		Cookies.remove('accessToken')
-		// Очищаем кэш React Query, чтобы удалить данные старого пользователя
 		queryClient.removeQueries({ queryKey: ['user'] })
 		navigate('/')
 	}
