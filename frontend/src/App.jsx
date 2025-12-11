@@ -3,11 +3,12 @@ import { Route, Routes } from 'react-router-dom'
 import AdminDashboard from './components/AdminDashboard'
 import { Auth } from './components/Auth'
 import Dashboard from './components/Dashboard'
+import AdminUsers from './module/AdminUsers'
 import Credits from './module/Credits'
 import { Profile } from './module/Profile'
 import Transactions from './module/Transactions'
 import ProtectedRoute from './ProtectedRoute'
-import AdminUsers from './ui/AdminUsers'
+import AdminCredits from './module/AdminCredits'
 
 // Создаем клиент
 const queryClient = new QueryClient()
@@ -19,6 +20,7 @@ function App() {
 				<Route index element={<Auth />} />
 				<Route path='/admin' element={<AdminDashboard />}>
 					<Route path='users' element={<AdminUsers />} />
+					<Route path='credits' element={<Credits />} />
 				</Route>
 				<Route
 					path='/dashboard'

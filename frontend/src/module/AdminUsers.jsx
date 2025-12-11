@@ -10,9 +10,9 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { LuChevronLeft, LuChevronRight } from 'react-icons/lu'
-import Error from './../ui/Error'
-import Loading from './../ui/Loading'
 import { fetchAdminUsers } from '../services/adminUsers'
+import Error from '../ui/Error'
+import Loading from '../ui/Loading'
 
 const AdminUsers = () => {
 	const [currentPage, setCurrentPage] = useState(1)
@@ -34,15 +34,10 @@ const AdminUsers = () => {
 	const startIndex = (currentPage - 1) * pageSize
 	const endIndex = startIndex + pageSize
 	const paginatedData = data.slice(startIndex, endIndex)
-	//         "username": "admin",
-	//         "email": "admin@admin.com",
-	//         "role": "ADMIN",
-	//         "balance": "0.00",
-	//         "is_locked": false,
-	//         "rating": "0.00"
+
 	return (
 		<Stack>
-			<Heading mt={6}>Admin Users</Heading>
+			<Heading mt={6}>Users</Heading>
 			<Table.Root striped>
 				<Table.Header>
 					<Table.Row>

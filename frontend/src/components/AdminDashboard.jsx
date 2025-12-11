@@ -28,6 +28,14 @@ const AdminDashboard = () => {
 					>
 						Users
 					</Button>
+					<Button
+						w='full'
+						mt={3}
+						colorScheme='red'
+						onClick={() => navigate('/admin/credits')}
+					>
+						Credits
+					</Button>
 					<Button w='full' my={3} colorScheme='red' onClick={handleLogout}>
 						Logout
 					</Button>
