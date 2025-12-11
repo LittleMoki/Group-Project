@@ -1,11 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Route, Routes } from 'react-router-dom'
+import AdminDashboard from './components/AdminDashboard'
 import { Auth } from './components/Auth'
 import Dashboard from './components/Dashboard'
 import Credits from './module/Credits'
 import { Profile } from './module/Profile'
 import Transactions from './module/Transactions'
 import ProtectedRoute from './ProtectedRoute'
+import AdminUsers from './ui/AdminUsers'
 
 // Создаем клиент
 const queryClient = new QueryClient()
@@ -15,6 +17,9 @@ function App() {
 		<QueryClientProvider client={queryClient}>
 			<Routes>
 				<Route index element={<Auth />} />
+				<Route path='/admin' element={<AdminDashboard />}>
+					<Route path='users' element={<AdminUsers />} />
+				</Route>
 				<Route
 					path='/dashboard'
 					element={
