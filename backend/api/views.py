@@ -7,6 +7,7 @@ from .serializers import (
     UserRegistrationSerializer,
     AdminUserUpdateSerializer,
     AdminCreditUpdateSerializer,
+    AdminCardUpdateSerializer,
     CreditSerializer,
     CreditPaymentSerializer,
     TransactionSerializer,
@@ -230,6 +231,10 @@ class CreditListCreateView(generics.ListCreateAPIView):
 
     def perform_create(self, serializer):
         """Associate the credit request with the logged-in user."""
+        if self.request.user.is_locked:
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("Your account is locked. You cannot apply for new credits.")
+
         card = serializer.validated_data.pop('card_id')
         # Устанавливаем процентную ставку по умолчанию 20%
         serializer.save(user=self.request.user, card=card, interest_rate=20.0)
@@ -351,6 +356,9 @@ class CreditFullRepaymentView(generics.GenericAPIView):
             if card.user != user:
                 return Response({"error": "The selected card does not belong to you."}, status=status.HTTP_403_FORBIDDEN)
 
+            if card.status != Card.Status.ACTIVE:
+                return Response({"error": "Payment card is not active."}, status=status.HTTP_400_BAD_REQUEST)
+
             if credit.status != Credit.Status.ACTIVE:
                 return Response({"error": f"You can only repay ACTIVE credits. This credit is {credit.status}."}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -471,6 +479,10 @@ class WithdrawView(generics.CreateAPIView):
                     {"error": "Your account is locked. Withdrawals are disabled."},
                     status=status.HTTP_403_FORBIDDEN
                 )
+            
+            if card.status != Card.Status.ACTIVE:
+                return Response({"error": "Cannot withdraw from a non-active card."}, status=status.HTTP_400_BAD_REQUEST)
+
             if card.balance < amount:
                 return Response(
                     {"error": "Insufficient balance on the selected card."},
@@ -504,11 +516,19 @@ class CardListCreateView(generics.ListCreateAPIView):
     serializer_class = CardSerializer
 
     def get_queryset(self):
-        return Card.objects.filter(user=self.request.user)
+        user = self.request.user
+        if user.role == User.Role.ADMIN:
+            return Card.objects.all()
+        return Card.objects.filter(user=user)
 
     def perform_create(self, serializer):
         card_number = generate_unique_card_number()
         serializer.save(user=self.request.user, card_number=card_number)
+
+class AdminCardManageView(generics.UpdateAPIView):
+    queryset = Card.objects.all()
+    serializer_class = AdminCardUpdateSerializer
+    permission_classes = [IsAdminRole]
 
 
 class CardDetailView(generics.RetrieveUpdateDestroyAPIView):
@@ -533,6 +553,10 @@ class CardTransferView(generics.GenericAPIView):
     serializer_class = CardTransferSerializer
 
     def post(self, request, *args, **kwargs):
+        if request.user.is_locked:
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("Your account is locked. Card transfers are disabled.")
+
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         result = serializer.save()

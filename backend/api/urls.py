@@ -23,6 +23,7 @@ urlpatterns = [
 
     # --- Cards ---
     path('cards/', views.CardListCreateView.as_view(), name='card-list-create'),
+	path('admin/cards/<int:pk>/', views.AdminCardManageView.as_view(), name='admin-card-manage'),
     path('cards/<int:pk>/', views.CardDetailView.as_view(), name='card-detail'),
     path('cards/transfer/', views.CardTransferView.as_view(), name='card-transfer'),
 ]

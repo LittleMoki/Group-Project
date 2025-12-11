@@ -34,6 +34,11 @@ class AdminUserUpdateSerializer(serializers.ModelSerializer):
         model = User
         fields = ['role', 'is_locked', 'rating'] # Admin can't directly edit balance anymore
 
+class AdminCardUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Card
+        fields = ['status']
+
 class AdminCreditUpdateSerializer(serializers.ModelSerializer):
     """
     Serializer for an admin to manage a credit:

@@ -19,23 +19,24 @@ export const fetchCards = async () => {
 	return response.json()
 }
 
-export const applyForCard = async () => {
+export const updateCardStatus = async ({ id, status }) => {
 	const token = Cookies.get('accessToken')
 	if (!token) {
 		throw new Error('Not authenticated')
 	}
 
-	const response = await fetch('/api/cards/', {
-		method: 'POST',
+	const response = await fetch(`/api/admin/cards/${id}/`, {
+		method: 'PATCH',
 		headers: {
 			'Content-Type': 'application/json',
 			Authorization: `Bearer ${token}`,
 		},
+		body: JSON.stringify({ status }),
 	})
 
 	if (!response.ok) {
 		const errorData = await response.json()
-		throw new Error(errorData.error || 'Failed to apply for card')
+		throw new Error(errorData.detail || 'Failed to update card status')
 	}
 
 	return response.json()
@@ -50,14 +51,34 @@ export const deleteCard = async ({ id }) => {
 	const response = await fetch(`/api/cards/${id}/`, {
 		method: 'DELETE',
 		headers: {
-			'Content-Type': 'application/json',
 			Authorization: `Bearer ${token}`,
 		},
 	})
 
 	if (!response.ok) {
 		const errorData = await response.json()
-		throw new Error(errorData.error || 'Failed to delete for card')
+		throw new Error(errorData.error || 'Failed to delete card')
+	}
+
+	return response.json()
+}
+
+export const applyForCard = async () => {
+	const token = Cookies.get('accessToken')
+	if (!token) {
+		throw new Error('Not authenticated')
+	}
+
+	const response = await fetch('/api/cards/', {
+		method: 'POST',
+		headers: {
+			Authorization: `Bearer ${token}`,
+		},
+	})
+
+	if (!response.ok) {
+		const errorData = await response.json()
+		throw new Error(errorData.error || 'Failed to apply for a new card')
 	}
 
 	return response.json()

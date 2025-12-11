@@ -10,8 +10,6 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchProfile } from '../services/profile'
 import Error from '../ui/Error'
 import Loading from '../ui/Loading'
-// TODO: Добавить возможность редактирования профиля
-// TODO Придумать еще по лучше чтобы при изминение данных оно обновляла их
 const Profile = () => {
 	const { data, isLoading, isError, error } = useQuery({
 		queryKey: ['profile'],

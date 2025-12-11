@@ -11,6 +11,7 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import Cookies from 'js-cookie'
 import { useMemo, useRef, useState } from 'react'
+import { Toaster, toaster } from './../components/ui/toaster'
 
 const applyForTransfer = async creditData => {
 	const token = Cookies.get('accessToken')
@@ -29,7 +30,9 @@ const applyForTransfer = async creditData => {
 
 	if (!response.ok) {
 		const errorData = await response.json()
-		throw new Error(errorData.error || 'Failed to apply for credit')
+		throw new Error(
+			errorData.non_field_errors  || 'Failed to apply for credit'
+		)
 	}
 
 	return response.json()
@@ -39,11 +42,10 @@ const CardTransfer = createOverlay(props => {
 	const { title, data, ...rest } = props
 	const [amount, setAmount] = useState('')
 	const [toCardNumber, setToCardNumber] = useState('')
-	const [selectedCard, setSelectedCard] = useState([]) 
+	const [selectedCard, setSelectedCard] = useState([])
 	const dialogContentRef = useRef(null)
 
 	const queryClient = useQueryClient()
-
 
 	const mutation = useMutation({
 		mutationFn: applyForTransfer,
@@ -55,7 +57,11 @@ const CardTransfer = createOverlay(props => {
 			setSelectedCard([])
 		},
 		onError: error => {
-			console.error('Error applying for transfer card:', error)
+			toaster.create({
+				title: 'Login Failed',
+				description: error.message,
+				type: 'error',
+			})
 		},
 	})
 
@@ -66,7 +72,7 @@ const CardTransfer = createOverlay(props => {
 				`**** **** **** ${card.card_number.slice(-4)} - Balance: ${
 					card.balance
 				}`,
-			itemToValue: card => card.card_number, 
+			itemToValue: card => card.card_number,
 		})
 	}, [data])
 
@@ -81,6 +87,7 @@ const CardTransfer = createOverlay(props => {
 
 	return (
 		<Dialog.Root {...rest}>
+			<Toaster />
 			<Portal>
 				<Dialog.Backdrop />
 				<Dialog.Positioner>
@@ -124,7 +131,7 @@ const CardTransfer = createOverlay(props => {
 									<Input
 										value={toCardNumber}
 										onChange={e => setToCardNumber(e.target.value)}
-										type='text' 
+										type='text'
 										placeholder='Enter destination card number'
 										required
 									/>

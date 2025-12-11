@@ -29,6 +29,28 @@ const Credits = () => {
 		queryFn: fetchCredits,
 	})
 
+	// Фильтруем данные: для админа показываем только PENDING, для пользователя - все.
+	// useMemo должен быть вызван до любых условных возвратов.
+	const filteredData = useMemo(() => {
+		if (!data) return []
+		if (user?.role === 'ADMIN') {
+			return data.filter(credit => credit.status === 'PENDING')
+		}
+		// For regular users, sort the data
+		return [...data].sort((a, b) => {
+			const statusOrder = {
+				ACTIVE: 1,
+				OVERDUE: 1,
+				PENDING: 2,
+				PAID: 3,
+				REJECTED: 3,
+			}
+			const aOrder = statusOrder[a.status] || 99
+			const bOrder = statusOrder[b.status] || 99
+			return aOrder - bOrder
+		})
+	}, [data, user])
+
 	if (isLoading) {
 		return <Loading />
 	}
@@ -36,15 +58,6 @@ const Credits = () => {
 	if (isError) {
 		return <Error message={error.message} />
 	}
-
-	// Фильтруем данные: для админа показываем только PENDING, для пользователя - все.
-	const filteredData = useMemo(() => {
-		if (!data) return []
-		if (user?.role === 'ADMIN') {
-			return data.filter(credit => credit.status === 'PENDING')
-		}
-		return data
-	}, [data, user])
 
 	const startIndex = (currentPage - 1) * pageSize
 	const endIndex = startIndex + pageSize
@@ -85,7 +98,9 @@ const Credits = () => {
 							<Table.ColumnHeader textAlign='center'>Pay</Table.ColumnHeader>
 						)}
 						{user?.role === 'ADMIN' && (
-							<Table.ColumnHeader textAlign='center'>Button</Table.ColumnHeader>
+							<Table.ColumnHeader textAlign='center'>
+								Aprovement / Reject
+							</Table.ColumnHeader>
 						)}
 					</Table.Row>
 				</Table.Header>
