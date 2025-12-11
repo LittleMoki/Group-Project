@@ -19,7 +19,6 @@ export const fetchCredits = async () => {
 	return response.json()
 }
 
-
 export const payForCredit = async ({ id, amount, paymentType, card_id }) => {
 	const token = Cookies.get('accessToken')
 	if (!token) {
@@ -58,7 +57,6 @@ export const payForCredit = async ({ id, amount, paymentType, card_id }) => {
 	return response.json()
 }
 
-
 export const applyForCredit = async creditData => {
 	const token = Cookies.get('accessToken')
 	if (!token) {
@@ -77,6 +75,30 @@ export const applyForCredit = async creditData => {
 	if (!response.ok) {
 		const errorData = await response.json()
 		throw new Error(errorData.error || 'Failed to apply for credit')
+	}
+
+	return response.json()
+}
+
+export const updateCreditStatus = async ({ id, status }) => {
+	const token = Cookies.get('accessToken')
+	if (!token) {
+		throw new Error('Not authenticated')
+	}
+
+	// Используем PATCH, так как мы обновляем только одно поле
+	const response = await fetch(`/api/admin/credits/${id}/`, {
+		method: 'PATCH',
+		headers: {
+			'Content-Type': 'application/json',
+			Authorization: `Bearer ${token}`,
+		},
+		body: JSON.stringify({ status }),
+	})
+
+	if (!response.ok) {
+		const errorData = await response.json()
+		throw new Error(errorData.error || 'Failed to update credit status')
 	}
 
 	return response.json()

@@ -15,9 +15,7 @@ const ProtectedRoute = ({ children }) => {
 		return <Navigate to='/' />
 	}
 
-	// 3. Если пользователь — админ, перенаправляем его в админ-панель.
-	//    Обычным пользователям показываем защищенный контент (Dashboard).
-	return isAdmin ? <Navigate to='/admin' /> : children
+	return isAdmin ? <Navigate to='/admin/users' /> : children
 }
 
 export default ProtectedRoute

@@ -9,9 +9,11 @@ import {
 	Table,
 } from '@chakra-ui/react'
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { LuChevronLeft, LuChevronRight } from 'react-icons/lu'
 import { fetchCredits } from '../services/credits'
+import { useAuth } from '../services/useAuth'
+import AdminCreditButton from '../ui/AdminCreditButton'
 import CreditPayButton from '../ui/CreditPayButton'
 import Error from '../ui/Error'
 import GetCreditButton from '../ui/GetCreditButton'
@@ -19,12 +21,13 @@ import Loading from '../ui/Loading'
 
 const Credits = () => {
 	const [currentPage, setCurrentPage] = useState(1)
+	const { user } = useAuth()
 	const pageSize = 5
 
-		const { data, isLoading, isError, error } = useQuery({
-			queryKey: ['credits'],
-			queryFn: fetchCredits,
-		})
+	const { data, isLoading, isError, error } = useQuery({
+		queryKey: ['credits'],
+		queryFn: fetchCredits,
+	})
 
 	if (isLoading) {
 		return <Loading />
@@ -34,9 +37,18 @@ const Credits = () => {
 		return <Error message={error.message} />
 	}
 
+	// Фильтруем данные: для админа показываем только PENDING, для пользователя - все.
+	const filteredData = useMemo(() => {
+		if (!data) return []
+		if (user?.role === 'ADMIN') {
+			return data.filter(credit => credit.status === 'PENDING')
+		}
+		return data
+	}, [data, user])
+
 	const startIndex = (currentPage - 1) * pageSize
 	const endIndex = startIndex + pageSize
-	const paginatedData = data.slice(startIndex, endIndex)
+	const paginatedData = filteredData.slice(startIndex, endIndex)
 
 	return (
 		<Stack>
@@ -48,12 +60,14 @@ const Credits = () => {
 				py={6}
 			>
 				<Heading>Credits</Heading>
-				<GetCreditButton />
+				{user?.role === 'ADMIN' ? null : <GetCreditButton />}
 			</Flex>
 			<Table.Root striped>
 				<Table.Header>
 					<Table.Row>
-						<Table.ColumnHeader textAlign='center'>User Name</Table.ColumnHeader>
+						<Table.ColumnHeader textAlign='center'>
+							User Name
+						</Table.ColumnHeader>
 						<Table.ColumnHeader textAlign='center'>Amount</Table.ColumnHeader>
 						<Table.ColumnHeader textAlign='center'>Month</Table.ColumnHeader>
 						<Table.ColumnHeader textAlign='center'>Status</Table.ColumnHeader>
@@ -67,7 +81,12 @@ const Credits = () => {
 							Current debt
 						</Table.ColumnHeader>
 						<Table.ColumnHeader textAlign='center'>Time</Table.ColumnHeader>
-						<Table.ColumnHeader textAlign='center'>Pay</Table.ColumnHeader>
+						{user?.role !== 'ADMIN' && (
+							<Table.ColumnHeader textAlign='center'>Pay</Table.ColumnHeader>
+						)}
+						{user?.role === 'ADMIN' && (
+							<Table.ColumnHeader textAlign='center'>Button</Table.ColumnHeader>
+						)}
 					</Table.Row>
 				</Table.Header>
 				<Table.Body h='305px'>
@@ -87,14 +106,26 @@ const Credits = () => {
 							<Table.Cell textAlign='center'>
 								{new Date(credit.created_at).toLocaleString()}
 							</Table.Cell>
-							<Table.Cell textAlign='center'>
-								{credit.status === 'ACTIVE' || credit.status === 'OVERDUE' ? (
-									<CreditPayButton id={credit.id} />
-								) : (
-									credit.status.charAt(0).toUpperCase() +
-									credit.status.slice(1).toLowerCase()
-								)}
-							</Table.Cell>
+							{user?.role !== 'ADMIN' && (
+								<Table.Cell textAlign='center'>
+									{credit.status === 'ACTIVE' || credit.status === 'OVERDUE' ? (
+										<CreditPayButton id={credit.id} />
+									) : (
+										credit.status.charAt(0).toUpperCase() +
+										credit.status.slice(1).toLowerCase()
+									)}
+								</Table.Cell>
+							)}
+							{user?.role === 'ADMIN' && (
+								<Table.Cell textAlign='center'>
+									{credit.status === 'PENDING' ? (
+										<AdminCreditButton
+											creditId={credit.id}
+											currentStatus={credit.status}
+										/>
+									) : null}
+								</Table.Cell>
+							)}
 						</Table.Row>
 					))}
 				</Table.Body>
@@ -102,7 +133,7 @@ const Credits = () => {
 
 			<Box display='flex' justifyContent='center' w='full'>
 				<Pagination.Root
-					count={data.length}
+					count={filteredData.length}
 					pageSize={pageSize}
 					page={currentPage}
 					onPageChange={details => setCurrentPage(details.page)}

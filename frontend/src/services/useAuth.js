@@ -5,9 +5,9 @@ export const useAuth = () => {
 	const { data: user, isLoading } = useQuery({
 		queryKey: ['user'],
 		queryFn: () => getUser(),
-		staleTime: 5 * 60 * 1000, // 5 минут
-		retry: false, // Не повторять запрос при ошибке (например, если токен истек)
-		refetchOnWindowFocus: false, // Не запрашивать данные заново при фокусе на окне
+		staleTime: 5 * 60 * 1000,
+		retry: false, 
+		refetchOnWindowFocus: false,
 	})
 
 	return {

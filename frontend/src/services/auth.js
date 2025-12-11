@@ -53,7 +53,7 @@ export const getUser = async () => {
 	if (!response.ok) {
 		const errorData = await response.json()
 		throw new Error(errorData.error || 'User info failed')
-	}
+	} 
 
 	return response.json()
 }

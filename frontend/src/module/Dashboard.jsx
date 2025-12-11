@@ -9,11 +9,8 @@ const Dashboard = () => {
 	const queryClient = useQueryClient()
 
 	const handleLogout = () => {
-		// Удаляем токен из cookie
 		Cookies.remove('accessToken')
-		// Очищаем кэш React Query, чтобы удалить данные старого пользователя
 		queryClient.removeQueries({ queryKey: ['user'] })
-		// Перенаправляем на страницу входа
 		navigate('/')
 	}
 
