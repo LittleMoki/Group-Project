@@ -71,7 +71,9 @@ const Credits = () => {
 							<Table.Cell textAlign='center'>{credit.status}</Table.Cell>
 							<Table.Cell textAlign='center'>{credit.interest_rate}</Table.Cell>
 							<Table.Cell textAlign='center'>
-								{credit.monthly_payment}
+								{credit.monthly_payment
+									? credit.monthly_payment
+									: credit.status}
 							</Table.Cell>
 							<Table.Cell textAlign='center'>{credit.current_debt}</Table.Cell>
 							<Table.Cell textAlign='center'>
