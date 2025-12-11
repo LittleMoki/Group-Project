@@ -6,6 +6,7 @@ import Credits from './module/Credits'
 import { Profile } from './module/Profile'
 import Transactions from './module/Transactions'
 import ProtectedRoute from './ProtectedRoute'
+import Cards from './module/Cards'
 
 // Создаем клиент
 const queryClient = new QueryClient()
@@ -27,7 +28,7 @@ function App() {
 					<Route path='transactions' element={<Transactions />} />
 					<Route path='credits' element={<Credits />} />
 					<Route path='settings' element={'Settings'} />
-					<Route path='cards' element={'Cards'} />
+					<Route path='cards' element={<Cards/>} />
 				</Route>
 			</Routes>
 		</QueryClientProvider>
