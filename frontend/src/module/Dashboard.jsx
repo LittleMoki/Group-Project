@@ -1,14 +1,18 @@
 import { Box, Button, Grid, GridItem } from '@chakra-ui/react'
 
+import { useQueryClient } from '@tanstack/react-query'
 import Cookies from 'js-cookie'
 import { Outlet, useNavigate } from 'react-router-dom'
 
 const Dashboard = () => {
 	const navigate = useNavigate()
+	const queryClient = useQueryClient()
 
 	const handleLogout = () => {
 		// Удаляем токен из cookie
 		Cookies.remove('accessToken')
+		// Очищаем кэш React Query, чтобы удалить данные старого пользователя
+		queryClient.removeQueries({ queryKey: ['user'] })
 		// Перенаправляем на страницу входа
 		navigate('/')
 	}
