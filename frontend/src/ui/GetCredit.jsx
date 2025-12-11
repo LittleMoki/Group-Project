@@ -3,41 +3,25 @@ import {
 	Dialog,
 	Input,
 	Portal,
+	Select,
 	Stack,
+	Toast,
+	createListCollection,
 	createOverlay,
 } from '@chakra-ui/react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import Cookies from 'js-cookie'
-import { useState } from 'react'
-
-const applyForCredit = async creditData => {
-	const token = Cookies.get('accessToken')
-	if (!token) {
-		throw new Error('Not authenticated')
-	}
-
-	const response = await fetch('/api/credits/', {
-		method: 'POST',
-		headers: {
-			'Content-Type': 'application/json',
-			Authorization: `Bearer ${token}`,
-		},
-		body: JSON.stringify(creditData),
-	})
-
-	if (!response.ok) {
-		const errorData = await response.json()
-		throw new Error(errorData.error || 'Failed to apply for credit')
-	}
-
-	return response.json()
-}
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMemo, useRef, useState } from 'react'
+import { applyForCredit } from '../services/credits'
+import { fetchCards } from './../services/cards'
+import { Toaster, toaster } from './../components/ui/toaster'
 
 const GetCredit = createOverlay(props => {
 	const { title, ...rest } = props
 	const [amount, setAmount] = useState('')
 	const [months, setMonths] = useState('')
+	const [selectedCard, setSelectedCard] = useState([])
 	const queryClient = useQueryClient()
+	const dialogContentRef = useRef(null)
 
 	const mutation = useMutation({
 		mutationFn: applyForCredit,
@@ -48,21 +32,41 @@ const GetCredit = createOverlay(props => {
 			setMonths('')
 		},
 		onError: error => {
-			console.error('Error applying for credit:', error)
+			toaster.create({
+				title: 'Credit Failed',
+				description: error.message,
+				type: 'error',
+			})
 		},
+	})
+
+	const { data } = useQuery({
+		queryKey: ['cards'],
+		queryFn: fetchCards,
 	})
 
 	const handleSubmit = e => {
 		e.preventDefault()
-		mutation.mutate({ amount, months })
+		mutation.mutate({ amount, months, card_id: selectedCard[0] })
 	}
 
+	const collection = useMemo(() => {
+		return createListCollection({
+			items: data ?? [],
+			itemToString: card =>
+				`**** **** **** ${card.card_number.slice(-4)} - Balance: ${
+					card.balance
+				}`,
+			itemToValue: card => card.id,
+		})
+	}, [data])
 	return (
 		<Dialog.Root {...rest}>
-			<Portal>
+			<Toaster />
+			<Portal >
 				<Dialog.Backdrop />
 				<Dialog.Positioner>
-					<Dialog.Content>
+					<Dialog.Content ref={dialogContentRef}>
 						{title && (
 							<Dialog.Header>
 								<Dialog.Title>{title}</Dialog.Title>
@@ -71,6 +75,34 @@ const GetCredit = createOverlay(props => {
 						<Dialog.Body>
 							<form onSubmit={handleSubmit}>
 								<Stack gap='4'>
+									<Select.Root
+										collection={collection}
+										size='md'
+										value={selectedCard}
+										onValueChange={details => setSelectedCard(details.value)}
+										required
+									>
+										<Select.Label>Choose card</Select.Label>
+										<Select.Control>
+											<Select.Trigger>
+												<Select.ValueText placeholder='Select card for payment' />
+											</Select.Trigger>
+										</Select.Control>
+										<Portal container={dialogContentRef}>
+											<Select.Positioner>
+												<Select.Content>
+													{collection.items.map((card, index) => (
+														<Select.Item item={card} key={index}>
+															{`**** **** **** ${card.card_number.slice(
+																-4
+															)} - Balance: ${card.balance}`}
+															<Select.ItemIndicator />
+														</Select.Item>
+													))}
+												</Select.Content>
+											</Select.Positioner>
+										</Portal>
+									</Select.Root>
 									<Input
 										value={amount}
 										onChange={e => setAmount(e.target.value)}

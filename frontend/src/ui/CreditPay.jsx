@@ -49,7 +49,6 @@ const CreditPay = createOverlay(props => {
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ['credits'] })
 			queryClient.invalidateQueries({ queryKey: ['profile'] })
-			props.onOpenChange?.({ open: false })
 			setAmount('')
 			setSelectedCard([])
 		},
