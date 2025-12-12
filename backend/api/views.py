@@ -54,7 +54,6 @@ class LoginView(generics.GenericAPIView):
         
         refresh = RefreshToken.for_user(user)
         
-        refresh.access_token["role"] = user.role
         
         return Response({'token': str(refresh.access_token)}, status=status.HTTP_200_OK)
 
@@ -71,8 +70,6 @@ class UserRegistrationView(generics.CreateAPIView):
         
         refresh = RefreshToken.for_user(user)
         
-        refresh.access_token["username"] = user.username
-        refresh.access_token["role"] = user.role
         
         headers = self.get_success_headers(serializer.data)
         return Response({'token': str(refresh.access_token)}, status=status.HTTP_201_CREATED, headers=headers)

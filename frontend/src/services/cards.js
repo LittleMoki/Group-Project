@@ -1,111 +1,40 @@
-import Cookies from 'js-cookie'
+import { apiClient } from './apiClient'
 
 export const fetchCards = async () => {
-	const token = Cookies.get('accessToken')
-	if (!token) {
-		throw new Error('Not authenticated')
-	}
-
-	const response = await fetch('/api/cards/', {
-		headers: {
-			Authorization: `Bearer ${token}`,
-		},
-	})
-
-	if (!response.ok) {
-		throw new Error('Failed to fetch cards data')
-	}
-
-	return response.json()
+	return apiClient('/cards/')
 }
 
 export const updateCardStatus = async ({ id, status }) => {
-	const token = Cookies.get('accessToken')
-	if (!token) {
-		throw new Error('Not authenticated')
-	}
-
-	const response = await fetch(`/api/admin/cards/${id}/`, {
+	return apiClient(`/admin/cards/${id}/`, {
 		method: 'PATCH',
-		headers: {
-			'Content-Type': 'application/json',
-			Authorization: `Bearer ${token}`,
-		},
-		body: JSON.stringify({ status }),
+		body: { status },
 	})
-
-	if (!response.ok) {
-		const errorData = await response.json()
-		throw new Error(errorData.detail || 'Failed to update card status')
-	}
-
-	return response.json()
 }
 
 export const deleteCard = async ({ id }) => {
-	const token = Cookies.get('accessToken')
-	if (!token) {
-		throw new Error('Not authenticated')
-	}
-
-	const response = await fetch(`/api/cards/${id}/`, {
+	return apiClient(`/cards/${id}/`, {
 		method: 'DELETE',
-		headers: {
-			Authorization: `Bearer ${token}`,
-		},
 	})
-
-	if (!response.ok) {
-		const errorData = await response.json()
-		throw new Error(errorData.error || 'Failed to delete card')
-	}
-
-	return response.json()
 }
 
 export const applyForCard = async () => {
-	const token = Cookies.get('accessToken')
-	if (!token) {
-		throw new Error('Not authenticated')
-	}
-
-	const response = await fetch('/api/cards/', {
-		method: 'POST',
-		headers: {
-			Authorization: `Bearer ${token}`,
-		},
-	})
-
-	if (!response.ok) {
-		const errorData = await response.json()
-		throw new Error(errorData.error || 'Failed to apply for a new card')
-	}
-
-	return response.json()
+	return apiClient('/cards/', { method: 'POST' })
 }
 
-export 
-const applyForTransfer = async creditData => {
-	const token = Cookies.get('accessToken')
-	if (!token) {
-		throw new Error('Not authenticated')
-	}
-
-	const response = await fetch('/api/cards/transfer/', {
-		method: 'POST',
-		headers: {
-			'Content-Type': 'application/json',
-			Authorization: `Bearer ${token}`,
-		},
-		body: JSON.stringify(creditData),
+export const applyForTransfer = async creditData => {
+	return apiClient('/cards/transfer/', {
+		body: creditData,
 	})
+}
 
-	if (!response.ok) {
-		const errorData = await response.json()
-		throw new Error(
-			errorData.non_field_errors  || 'Failed to apply for credit'
-		)
-	}
+export const depositToCard = async ({ card_id, amount }) => {
+	return apiClient('/deposit/', {
+		body: { card_id, amount },
+	})
+}
 
-	return response.json()
+export const withdrawFromCard = async ({ card_id, amount }) => {
+	return apiClient('/withdraw/', {
+		body: { card_id, amount },
+	})
 }

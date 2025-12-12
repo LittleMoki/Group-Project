@@ -5,7 +5,7 @@ from decimal import Decimal
 from django.conf import settings
 from dateutil.relativedelta import relativedelta
 
-from .models import User, Credit, Transaction
+from .models import User, Credit, Transaction, Card
 
 
 def check_and_lock_user_for_debt(user):
@@ -40,6 +40,7 @@ def process_credits_and_rating():
     # --- Lists for bulk operations ---
     users_to_update = []
     credits_to_update = []
+    cards_to_update = []
     transactions_to_create = []
     
     # Get all active credits for processing
@@ -62,26 +63,37 @@ def process_credits_and_rating():
         # --- 2. Attempt to deduct the monthly payment every minute ---
         payment_amount = credit.monthly_payment
 
-        if payment_amount and user.balance >= payment_amount:
+        # Find a suitable card for payment
+        card_for_payment = user.cards.filter(
+            balance__gte=payment_amount, status=Card.Status.ACTIVE
+        ).order_by('-balance').first()
+
+        if payment_amount and card_for_payment:
             # Sufficient funds: process payment
-            user.balance -= payment_amount
+            card_for_payment.balance -= payment_amount
             credit.current_debt -= payment_amount
             
             # Shift the next payment date one month forward
-            credit.next_payment_date += relativedelta(months=1)
+            if credit.next_payment_date:
+                credit.next_payment_date += relativedelta(months=1)
 
             # --- REWARD: Increase rating for on-time payment ---
             user.rating += 10
-            print(f"User {user.username}: Monthly payment {payment_amount} deducted. Rating increased by 10. New rating: {user.rating}")
+            print(f"User {user.username}: Monthly payment {payment_amount} deducted from card {card_for_payment.card_number[-4:]}. Rating increased by 10.")
 
             if credit.current_debt <= 0:
                 credit.status = Credit.Status.PAID
                 credit.current_debt = 0
 
             transactions_to_create.append(Transaction(
-                user=user, type=Transaction.Type.PAYMENT, amount=payment_amount,
+                user=user,
+                type=Transaction.Type.PAYMENT,
+                amount=payment_amount,
+                from_card=card_for_payment,
                 comments=f"Automatic monthly payment for Credit #{credit.id}"
             ))
+            if card_for_payment not in cards_to_update:
+                cards_to_update.append(card_for_payment)
         else:
             # Insufficient funds: decrease rating and set status to "Overdue"
             credit.status = Credit.Status.OVERDUE
@@ -103,8 +115,11 @@ def process_credits_and_rating():
 
     # --- 3. Execute bulk operations at the end of the loop ---
     if users_to_update:
-        User.objects.bulk_update(users_to_update, ["balance", "rating"])
-        print(f"Bulk updated {len(users_to_update)} users (balance/rating).")
+        User.objects.bulk_update(users_to_update, ["rating"])
+        print(f"Bulk updated {len(users_to_update)} users (rating).")
+    if cards_to_update:
+        Card.objects.bulk_update(cards_to_update, ["balance"])
+        print(f"Bulk updated {len(cards_to_update)} cards (balance).")
     if credits_to_update:
         Credit.objects.bulk_update(credits_to_update, ["current_debt", "status", "next_payment_date"])
         print(f"Bulk updated {len(credits_to_update)} credits.")
