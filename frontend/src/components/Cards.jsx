@@ -1,6 +1,5 @@
 import {
 	Box,
-	Button,
 	ButtonGroup,
 	Flex,
 	Heading,
@@ -13,17 +12,16 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { LuChevronLeft, LuChevronRight } from 'react-icons/lu'
 import { fetchCards } from '../services/cards'
+import { useAuth } from '../services/useAuth'
+import AdminCardsManageButton from '../ui/AdminCardsManageButton'
+import CardActions from '../ui/CardActions'
+import CardTransferButton from '../ui/CardTransferButton'
+import CreateCardButton from '../ui/CreateCardButton'
 import Error from '../ui/Error'
 import Loading from '../ui/Loading'
-import CreateCardButton from '../ui/CreateCardButton'
-import DeleteCard from '../ui/DeleteCard'
-import CardTransferButton from '../ui/CardTransferButton'
-import AdminCardsManageButton from '../ui/AdminCardsManageButton'
-import { useAuth } from '../services/useAuth'
-
 const Cards = () => {
 	const [currentPage, setCurrentPage] = useState(1)
-	const { user, isAdmin } = useAuth()
+	const { isAdmin } = useAuth()
 	const pageSize = 5
 
 	const { data, isLoading, isError, error } = useQuery({
@@ -100,7 +98,7 @@ const Cards = () => {
 							)}
 							{!isAdmin && (
 								<Table.Cell textAlign='center'>
-									<DeleteCard id={card.id} />
+									<CardActions card={card} />
 								</Table.Cell>
 							)}
 						</Table.Row>

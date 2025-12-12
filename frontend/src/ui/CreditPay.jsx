@@ -13,7 +13,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Toaster, toaster } from '../components/ui/toaster'
 import { fetchCards } from '../services/cards'
-import { payForCredit } from '../services/credits'
+import { payCreditInFull, payCreditPartially } from '../services/credits'
 
 const CreditPay = createOverlay(props => {
 	const { title, id, ...rest } = props
@@ -43,26 +43,51 @@ const CreditPay = createOverlay(props => {
 			setSelectedCard([cards[0].id.toString()])
 		}
 	}, [cards, selectedCard])
-	const mutation = useMutation({
-		mutationFn: payForCredit,
+
+	const onPaymentSuccess = () => {
+		queryClient.invalidateQueries({ queryKey: ['credits'] })
+		queryClient.invalidateQueries({ queryKey: ['profile'] })
+		queryClient.invalidateQueries({ queryKey: ['transactions'] })
+		setAmount('')
+		props.onOpenChange?.({ open: false })
+	}
+
+	const onPaymentError = error => {
+		toaster.create({
+			title: 'Payment Failed',
+			description: error.message,
+			type: 'error',
+		})
+	}
+
+	const partialPaymentMutation = useMutation({
+		mutationFn: payCreditPartially,
+		onSuccess: onPaymentSuccess,
+		onError: onPaymentError,
+	})
+
+	const fullPaymentMutation = useMutation({
+		mutationFn: payCreditInFull,
 		onSuccess: () => {
-			queryClient.invalidateQueries({ queryKey: ['credits'] })
-			queryClient.invalidateQueries({ queryKey: ['profile'] })
-			setAmount('')
-			setSelectedCard([])
+			onPaymentSuccess()
+			// No need to reset amount for full payment
 		},
-		onError: error => {
-			toaster.create({
-				title: 'Payment Failed',
-				description: error.message,
-				type: 'error',
-			})
-		},
+		onError: onPaymentError,
 	})
 
 	const handleSubmit = (e, paymentType) => {
 		e.preventDefault()
 		mutation.mutate({ id, amount, paymentType, card_id: selectedCard[0] })
+	}
+
+	const handlePartialSubmit = e => {
+		e.preventDefault()
+		partialPaymentMutation.mutate({ id, amount, card_id: selectedCard[0] })
+	}
+
+	const handleFullSubmit = e => {
+		e.preventDefault()
+		fullPaymentMutation.mutate({ id, card_id: selectedCard[0] })
 	}
 
 	return (
@@ -79,7 +104,7 @@ const CreditPay = createOverlay(props => {
 						)}
 						<Dialog.Body>
 							<Stack gap='4'>
-								<form onSubmit={e => handleSubmit(e, 'default')}>
+								<form onSubmit={handlePartialSubmit}>
 									<Stack gap='4' spacing={4}>
 										<Select.Root
 											collection={collection}
@@ -127,14 +152,17 @@ const CreditPay = createOverlay(props => {
 											placeholder='Enter custom amount'
 											required
 										/>
-										<Button type='submit' isLoading={mutation.isPending}>
+										<Button
+											type='submit'
+											isLoading={partialPaymentMutation.isPending}
+										>
 											Pay Amount
 										</Button>
 										<Button
 											variant='outline'
 											colorScheme='red'
-											onClick={e => handleSubmit(e, 'full')}
-											isLoading={mutation.isPending}
+											onClick={handleFullSubmit}
+											isLoading={fullPaymentMutation.isPending}
 										>
 											Pay Full Credit
 										</Button>
