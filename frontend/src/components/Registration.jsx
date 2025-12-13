@@ -3,8 +3,8 @@ import { useMutation } from '@tanstack/react-query'
 import Cookies from 'js-cookie'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { registerUser } from '../services/auth'
 import { Toaster, toaster } from './ui/toaster'
+import { registerUser } from '../services/auth'
 
 const Registration = () => {
 	const [userName, setUserName] = useState('')

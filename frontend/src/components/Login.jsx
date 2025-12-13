@@ -4,8 +4,8 @@ import { useMutation } from '@tanstack/react-query'
 import Cookies from 'js-cookie'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { loginUser } from '../services/auth'
 import { Toaster, toaster } from './ui/toaster'
+import { loginUser } from '../services/auth';
 
 const Login = () => {
 	const [userName, setUserName] = useState('')
@@ -24,7 +24,7 @@ const Login = () => {
 			navigate('/dashboard/profile')
 		},
 		onError: error => {
-			toaster.create({	
+			toaster.create({
 				title: 'Login Failed',
 				description: error.message,
 				type: 'error',
