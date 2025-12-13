@@ -14,7 +14,6 @@ import { useMemo, useRef, useState } from 'react'
 import { Toaster, toaster } from './../components/ui/toaster'
 import { applyForTransfer } from '../services/cards'
 
-
 const CardTransfer = createOverlay(props => {
 	const { title, data, ...rest } = props
 	const [amount, setAmount] = useState('')
@@ -32,6 +31,11 @@ const CardTransfer = createOverlay(props => {
 			setAmount('')
 			setToCardNumber('')
 			setSelectedCard([])
+			toaster.create({
+				title: 'Transfer Successful',
+				description: 'Transfer successful.',
+				type: 'success',
+			})
 		},
 		onError: error => {
 			toaster.create({
