@@ -7,7 +7,6 @@ export default defineConfig({
 	
 	server: {
 		proxy: {
-			// Перенаправляем запросы с /api на ваш бэкенд
 			'/api': 'http://127.0.0.1:8000',
 		},
 	},

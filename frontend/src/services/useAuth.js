@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { getUser } from './auth'
+import { fetchProfile } from './profile'
 
 export const useAuth = () => {
 	const { data: user, isLoading } = useQuery({
 		queryKey: ['user'],
-		queryFn: () => getUser(),
+		queryFn: () => fetchProfile(),
 		staleTime: 5 * 60 * 1000,
 		retry: false,
 		refetchOnWindowFocus: false,
