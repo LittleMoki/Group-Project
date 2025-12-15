@@ -8,8 +8,7 @@ from django.db import transaction as db_transaction
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ['id', 'username', 'email','role', 'balance', 'is_locked', 'rating'] # 'balance' will use the @property
-
+        fields = ['id', 'username', 'email','role', 'balance', 'is_locked', 'rating'] 
 
 class UserRegistrationSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, required=True, style={'input_type': 'password'})
@@ -23,7 +22,7 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
             username=validated_data['username'],
             password=validated_data['password'],
             email=validated_data.get('email', ''),
-            role=User.Role.USER  # Ensure new users are always created with the 'USER' role
+            role=User.Role.USER  
         )
         return user
 
@@ -63,7 +62,7 @@ class CreditSerializer(serializers.ModelSerializer):
             card = Card.objects.get(id=value, user=user)
             if card.status != Card.Status.ACTIVE:
                 raise serializers.ValidationError("Cannot request a credit for a non-active card.")
-            return card  # Return the card object instead of the ID
+            return card  
         except Card.DoesNotExist:
             raise serializers.ValidationError("Card not found or does not belong to you.")
 
@@ -216,6 +215,16 @@ class CardTransferSerializer(serializers.Serializer):
                 to_card=to_card,
                 comments=f"Transfer to card {to_card.card_number} (1% commission {commission}).",
             )
+
+            if from_card.user != to_card.user:
+                Transaction.objects.create(
+                    user=to_card.user,
+                    type=Transaction.Type.CARD_TRANSFER,
+                    amount=amount,
+                    from_card=from_card,
+                    to_card=to_card,
+                    comments=f"Received transfer from user {from_card.card_number}.",
+                )
 
             Transaction.objects.create(
                 user=user,

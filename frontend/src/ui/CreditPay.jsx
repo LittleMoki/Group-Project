@@ -49,7 +49,11 @@ const CreditPay = createOverlay(props => {
 		queryClient.invalidateQueries({ queryKey: ['profile'] })
 		queryClient.invalidateQueries({ queryKey: ['transactions'] })
 		setAmount('')
-		props.onOpenChange?.({ open: false })
+		toaster.create({
+				title: 'Credit Successful',
+				description: 'Your payment was successful.',
+				type: 'success',
+			})
 	}
 
 	const onPaymentError = error => {
@@ -70,15 +74,9 @@ const CreditPay = createOverlay(props => {
 		mutationFn: payCreditInFull,
 		onSuccess: () => {
 			onPaymentSuccess()
-			// No need to reset amount for full payment
 		},
 		onError: onPaymentError,
 	})
-
-	const handleSubmit = (e, paymentType) => {
-		e.preventDefault()
-		mutation.mutate({ id, amount, paymentType, card_id: selectedCard[0] })
-	}
 
 	const handlePartialSubmit = e => {
 		e.preventDefault()

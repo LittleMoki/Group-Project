@@ -27,9 +27,13 @@ const GetCredit = createOverlay(props => {
 		mutationFn: applyForCredit,
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ['credits'] })
-			props.onOpenChange?.({ open: false })
 			setAmount('')
 			setMonths('')
+			toaster.create({
+				title: 'Credit Successful',
+				description: 'Your credit application has been pending.',
+				type: 'success',
+			})
 		},
 		onError: error => {
 			toaster.create({

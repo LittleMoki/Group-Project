@@ -13,16 +13,12 @@ class User(AbstractUser):
         ADMIN = "ADMIN", "Admin"
         USER = "USER", "User"
 
-    # The 'role' field with predefined choices.
     role = models.CharField(max_length=50, choices=Role.choices, default=Role.USER)
 
-    # is_locked is the inverse of AbstractUser's 'is_active' field.
-    # We can use 'is_active' for this purpose, but to match your spec:
     is_locked = models.BooleanField(default=False)
 
     failed_attempts = models.IntegerField(default=0)
 
-    # User rating (the higher, the better)
     rating = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
 
     @property
@@ -73,9 +69,9 @@ class Credit(models.Model):
     months = models.IntegerField(default=0)
     interest_rate = models.DecimalField(max_digits=5, decimal_places=2, default=0.00)
     monthly_payment = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
-    current_debt = models.DecimalField(max_digits=10, decimal_places=2, default=0.00) # New field
-    next_payment_date = models.DateField(null=True, blank=True) # Date for the next scheduled payment
-    due_date = models.DateTimeField(null=True, blank=True) # Final due date for the credit
+    current_debt = models.DecimalField(max_digits=10, decimal_places=2, default=0.00) 
+    next_payment_date = models.DateField(null=True, blank=True) 
+    due_date = models.DateTimeField(null=True, blank=True) 
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
     created_at = models.DateTimeField(auto_now_add=True)
 

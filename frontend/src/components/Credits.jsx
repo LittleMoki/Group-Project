@@ -18,6 +18,7 @@ import CreditPayButton from '../ui/CreditPayButton'
 import Error from '../ui/Error'
 import GetCreditButton from '../ui/GetCreditButton'
 import Loading from '../ui/Loading'
+import EmptyStateComponent from '@/ui/EmptyState'
 
 const Credits = () => {
 	const [currentPage, setCurrentPage] = useState(1)
@@ -74,7 +75,7 @@ const Credits = () => {
 			</Flex>
 			<Table.Root striped>
 				<Table.Header>
-					<Table.Row>
+					{paginatedData.length > 0 && <Table.Row>
 						<Table.ColumnHeader textAlign='center'>
 							User Name
 						</Table.ColumnHeader>
@@ -99,10 +100,10 @@ const Credits = () => {
 								Aprovement / Reject
 							</Table.ColumnHeader>
 						)}
-					</Table.Row>
+					</Table.Row>}
 				</Table.Header>
 				<Table.Body h='305px'>
-					{paginatedData.map(credit => (
+					{paginatedData.length > 0 ? paginatedData.map(credit => (
 						<Table.Row key={credit.id}>
 							<Table.Cell textAlign='center'>{credit.user}</Table.Cell>
 							<Table.Cell textAlign='center'>{credit.amount}</Table.Cell>
@@ -139,7 +140,9 @@ const Credits = () => {
 								</Table.Cell>
 							)}
 						</Table.Row>
-					))}
+					)):
+						<EmptyStateComponent title='No credits found' />
+					}
 				</Table.Body>
 			</Table.Root>
 

@@ -13,6 +13,7 @@ import { LuChevronLeft, LuChevronRight } from 'react-icons/lu'
 import { fetchTransactions } from '../services/transactions'
 import Error from '../ui/Error'
 import Loading from '../ui/Loading'
+import EmptyStateComponent from '@/ui/EmptyState'
 
 const Transactions = () => {
 	const [currentPage, setCurrentPage] = useState(1)
@@ -40,16 +41,16 @@ const Transactions = () => {
 			<Heading mt={6}>Transactions</Heading>
 			<Table.Root striped>
 				<Table.Header>
-					<Table.Row>
+					{paginatedData.length > 0 && <Table.Row>
 						<Table.ColumnHeader textAlign='center'>Type</Table.ColumnHeader>
 						<Table.ColumnHeader textAlign='center'>Amount</Table.ColumnHeader>
 						<Table.ColumnHeader textAlign='center'>Status</Table.ColumnHeader>
 						<Table.ColumnHeader textAlign='center'>Comment</Table.ColumnHeader>
 						<Table.ColumnHeader textAlign='center'>Time</Table.ColumnHeader>
-					</Table.Row>
+					</Table.Row>}
 				</Table.Header>
 				<Table.Body h='225px'>
-					{paginatedData.map(transactions => (
+					{paginatedData.length > 0 ? paginatedData.map(transactions => (
 						<Table.Row key={transactions.id}>
 							<Table.Cell textAlign='center'>{transactions.type}</Table.Cell>
 							<Table.Cell textAlign='center'>{transactions.amount}</Table.Cell>
@@ -61,7 +62,9 @@ const Transactions = () => {
 								{new Date(transactions.timestamp).toLocaleString()}
 							</Table.Cell>
 						</Table.Row>
-					))}
+					)):
+						<EmptyStateComponent title='No transactions found' />
+					}
 				</Table.Body>
 			</Table.Root>
 

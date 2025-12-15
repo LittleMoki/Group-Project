@@ -12,16 +12,13 @@ def check_and_lock_user_for_debt(user):
     """Checks user's total debt and locks or unlocks the account based on the debt limit and balance."""
     total_debt = (Credit.objects.filter(user=user, status__in=[Credit.Status.ACTIVE, Credit.Status.OVERDUE]).aggregate(total=Sum('current_debt'))['total'] or 0)
 
-    # Determine if the user *should* be locked based on current conditions
     should_be_locked = total_debt > Decimal(settings.DEBT_LIMIT) and user.balance < total_debt
 
     if not user.is_locked and should_be_locked:
-        # Lock the user if they are not locked but should be
         user.is_locked = True
         user.save(update_fields=['is_locked'])
         print(f"User {user.username} has been LOCKED due to exceeding debt limit ({total_debt}) with insufficient balance ({user.balance}).")
     elif user.is_locked and not should_be_locked:
-        # Unlock the user if they are locked but no longer meet the lock conditions
         user.is_locked = False
         user.save(update_fields=['is_locked'])
         print(f"User {user.username} has been UNLOCKED. Debt is now {total_debt}.")
@@ -37,13 +34,11 @@ def process_credits_and_rating():
     now = timezone.now()
     print(f"Running credit and rating processing at {now}")
 
-    # --- Lists for bulk operations ---
     users_to_update = []
     credits_to_update = []
     cards_to_update = []
     transactions_to_create = []
     
-    # Get all active credits for processing
     active_credits = Credit.objects.select_for_update().filter(
         status=Credit.Status.ACTIVE, current_debt__gt=0
     )

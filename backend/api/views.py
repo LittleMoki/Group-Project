@@ -1,7 +1,6 @@
 from rest_framework import generics, permissions
 from .models import User, Credit, Transaction, Card
 from rest_framework.response import Response
-from rest_framework.views import APIView
 from .serializers import (
     UserSerializer,
     UserRegistrationSerializer,
@@ -17,8 +16,8 @@ from .serializers import (
     CardSerializer,
     CardTransferSerializer,
     CreditFullRepaymentSerializer
-
 )
+from rest_framework.exceptions import PermissionDenied
 from .permissions import IsAdminRole
 from datetime import timedelta
 from rest_framework import status
@@ -42,7 +41,6 @@ class UserListView(generics.ListAPIView):
     serializer_class = UserSerializer
     permission_classes = [IsAdminRole]
 
-
 class LoginView(generics.GenericAPIView):
     permission_classes = [permissions.AllowAny]
     serializer_class = LoginSerializer
@@ -56,7 +54,6 @@ class LoginView(generics.GenericAPIView):
         
         
         return Response({'token': str(refresh.access_token)}, status=status.HTTP_200_OK)
-
 
 class UserRegistrationView(generics.CreateAPIView):
     queryset = User.objects.all()
@@ -73,7 +70,6 @@ class UserRegistrationView(generics.CreateAPIView):
         
         headers = self.get_success_headers(serializer.data)
         return Response({'token': str(refresh.access_token)}, status=status.HTTP_201_CREATED, headers=headers)
-
 
 class UserProfileView(generics.RetrieveAPIView):
     serializer_class = UserSerializer
@@ -92,7 +88,6 @@ class AdminUserDetailUpdateView(generics.RetrieveUpdateAPIView):
     queryset = User.objects.all()
     serializer_class = AdminUserUpdateSerializer
     permission_classes = [IsAdminRole]
-
 
 class AdminCreditManageView(generics.UpdateAPIView):
     queryset = Credit.objects.all()
@@ -170,7 +165,6 @@ class AdminCreditManageView(generics.UpdateAPIView):
         response_serializer = CreditSerializer(credit)
         return Response(response_serializer.data, status=status.HTTP_200_OK)
 
-
 class CreditListCreateView(generics.ListCreateAPIView):
     serializer_class = CreditSerializer
     permission_classes = [permissions.IsAuthenticated]
@@ -183,7 +177,6 @@ class CreditListCreateView(generics.ListCreateAPIView):
 
     def perform_create(self, serializer):
         if self.request.user.is_locked:
-            from rest_framework.exceptions import PermissionDenied
             raise PermissionDenied("Your account is locked. You cannot apply for new credits.")
 
         card = serializer.validated_data.pop('card_id')
@@ -199,7 +192,6 @@ class CreditDetailView(generics.RetrieveAPIView):
             return Credit.objects.all()
         
         return Credit.objects.filter(user=user)
-
 
 class CreditPaymentView(generics.GenericAPIView):
     serializer_class = CreditPaymentSerializer
@@ -262,7 +254,6 @@ class CreditPaymentView(generics.GenericAPIView):
         response_serializer = CreditSerializer(credit)
         return Response(response_serializer.data, status=status.HTTP_200_OK)
 
-
 class CreditFullRepaymentView(generics.GenericAPIView):
     serializer_class = CreditFullRepaymentSerializer
     permission_classes = [permissions.IsAuthenticated]
@@ -318,14 +309,12 @@ class CreditFullRepaymentView(generics.GenericAPIView):
         output_serializer = CreditSerializer(credit)
         return Response(output_serializer.data, status=status.HTTP_200_OK)
 
-
 class TransactionHistoryView(generics.ListAPIView):
     serializer_class = TransactionSerializer
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
         return Transaction.objects.filter(user=self.request.user).order_by('-timestamp')
-
 
 class DepositView(generics.CreateAPIView):
     serializer_class = DepositSerializer
@@ -371,7 +360,6 @@ class DepositView(generics.CreateAPIView):
             ,
             status=status.HTTP_200_OK
         )
-
 
 class WithdrawView(generics.CreateAPIView):
     serializer_class = WithdrawSerializer
@@ -428,7 +416,6 @@ class WithdrawView(generics.CreateAPIView):
             status=status.HTTP_200_OK
         )
 
-
 class CardListCreateView(generics.ListCreateAPIView):
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = CardSerializer
@@ -447,7 +434,6 @@ class AdminCardManageView(generics.UpdateAPIView):
     queryset = Card.objects.all()
     serializer_class = AdminCardUpdateSerializer
     permission_classes = [IsAdminRole]
-
 
 class CardDetailView(generics.RetrieveUpdateDestroyAPIView):
     permission_classes = [permissions.IsAuthenticated]
