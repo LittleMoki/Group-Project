@@ -15,7 +15,6 @@ export const apiClient = async (
 ) => {
 	const token = Cookies.get('accessToken')
 	if (!token && !isPublic) {
-		// Можно добавить редирект на страницу логина
 		return Promise.reject(new Error('Not authenticated'))
 	}
 
@@ -27,7 +26,7 @@ export const apiClient = async (
 	}
 
 	const config = {
-		method: body ? 'POST' : 'GET', // Метод по умолчанию
+		method: body ? 'POST' : 'GET',
 		...customConfig,
 		headers: {
 			...headers,
@@ -42,7 +41,7 @@ export const apiClient = async (
 	const response = await fetch(`/api${endpoint}`, config)
 
 	if (!response.ok) {
-		const errorData = await response.json().catch(() => ({})) // Обработка случая, когда тело ошибки не JSON
+		const errorData = await response.json().catch(() => ({}))
 		const errorMessage =
 			Object.values(errorData).flat().join(' ') || 'An unknown error occurred'
 		return Promise.reject(new Error(errorMessage))

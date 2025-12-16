@@ -10,6 +10,46 @@ class UserSerializer(serializers.ModelSerializer):
         model = User
         fields = ['id', 'username', 'email','role', 'balance', 'is_locked', 'rating'] 
 
+
+class LoginSerializer(serializers.Serializer):
+    username = serializers.CharField(write_only=True)
+    password = serializers.CharField(
+        style={'input_type': 'password'},
+        trim_whitespace=False,
+        write_only=True
+    )
+    token = serializers.CharField(read_only=True)
+
+    def validate(self, attrs):
+        username = attrs.get('username')
+        password = attrs.get('password')
+
+        if not (username and password):
+            raise serializers.ValidationError('Must include "username" and "password".', code='authorization')
+
+        try:
+            user = User.objects.get(username=username)
+        except User.DoesNotExist:
+            raise serializers.ValidationError('Unable to log in with provided credentials.', code='authorization')
+
+        if user.is_locked:
+            raise serializers.ValidationError('Account is locked.', code='authorization')
+
+        authenticated_user = authenticate(request=self.context.get('request'), username=username, password=password)
+
+        if not authenticated_user:
+            user.failed_attempts += 1
+            if user.failed_attempts >= 5:
+                user.is_locked = True
+            user.save()
+            raise serializers.ValidationError('Unable to log in with provided credentials.', code='authorization')
+
+        user.failed_attempts = 0
+        user.save(update_fields=['failed_attempts'])
+        attrs['user'] = authenticated_user
+        return attrs
+
+
 class UserRegistrationSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, required=True, style={'input_type': 'password'})
 
@@ -102,44 +142,6 @@ class WithdrawSerializer(serializers.Serializer):
         return value
 
 
-class LoginSerializer(serializers.Serializer):
-    username = serializers.CharField(write_only=True)
-    password = serializers.CharField(
-        style={'input_type': 'password'},
-        trim_whitespace=False,
-        write_only=True
-    )
-    token = serializers.CharField(read_only=True)
-
-    def validate(self, attrs):
-        username = attrs.get('username')
-        password = attrs.get('password')
-
-        if not (username and password):
-            raise serializers.ValidationError('Must include "username" and "password".', code='authorization')
-
-        try:
-            user = User.objects.get(username=username)
-        except User.DoesNotExist:
-            raise serializers.ValidationError('Unable to log in with provided credentials.', code='authorization')
-
-        if user.is_locked:
-            raise serializers.ValidationError('Account is locked.', code='authorization')
-
-        authenticated_user = authenticate(request=self.context.get('request'), username=username, password=password)
-
-        if not authenticated_user:
-            user.failed_attempts += 1
-            if user.failed_attempts >= 5:
-                user.is_locked = True
-            user.save()
-            raise serializers.ValidationError('Unable to log in with provided credentials.', code='authorization')
-
-        user.failed_attempts = 0
-        user.save(update_fields=['failed_attempts'])
-        attrs['user'] = authenticated_user
-        return attrs
-
 
 class CardSerializer(serializers.ModelSerializer):
     user = serializers.ReadOnlyField(source="user.username")
@@ -223,7 +225,7 @@ class CardTransferSerializer(serializers.Serializer):
                     amount=amount,
                     from_card=from_card,
                     to_card=to_card,
-                    comments=f"Received transfer from user {from_card.card_number}.",
+                    comments=f"Received transfer from card {from_card.card_number}.",
                 )
 
             Transaction.objects.create(

@@ -1,5 +1,6 @@
 from rest_framework import generics, permissions
 from .models import User, Credit, Transaction, Card
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from .serializers import (
     UserSerializer,
@@ -17,7 +18,6 @@ from .serializers import (
     CardTransferSerializer,
     CreditFullRepaymentSerializer
 )
-from rest_framework.exceptions import PermissionDenied
 from .permissions import IsAdminRole
 from datetime import timedelta
 from rest_framework import status
@@ -258,7 +258,7 @@ class CreditFullRepaymentView(generics.GenericAPIView):
     serializer_class = CreditFullRepaymentSerializer
     permission_classes = [permissions.IsAuthenticated]
 
-    def post(self, request, *args, **kwargs): # Expects card_id in request body
+    def post(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -328,6 +328,7 @@ class DepositView(generics.CreateAPIView):
         user = self.request.user
         amount = serializer.validated_data['amount']
         card_id = serializer.validated_data['card_id']
+        
 
         with db_transaction.atomic():
             try:
@@ -339,6 +340,8 @@ class DepositView(generics.CreateAPIView):
                 return Response({"error": "Cannot deposit to a non-active card."}, status=status.HTTP_400_BAD_REQUEST)
 
             card.balance += amount
+            user.rating += 1
+            user.save(update_fields=['rating'])
             card.save(update_fields=['balance'])
 
             Transaction.objects.create(
@@ -395,6 +398,8 @@ class WithdrawView(generics.CreateAPIView):
                     status=status.HTTP_400_BAD_REQUEST
                 )
             card.balance -= amount
+            user.rating += 1
+            user.save(update_fields=['rating'])
             card.save(update_fields=['balance'])
 
             Transaction.objects.create(
@@ -454,7 +459,6 @@ class CardTransferView(generics.GenericAPIView):
 
     def post(self, request, *args, **kwargs):
         if request.user.is_locked:
-            from rest_framework.exceptions import PermissionDenied
             raise PermissionDenied("Your account is locked. Card transfers are disabled.")
 
         serializer = self.get_serializer(data=request.data)
